@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>블랙홀에서 살아남기</title>
+<meta name="claude:search" content="청중이 선택지에 투표하며 진행하는 게임형 물리 발표. 블랙홀에 끌려가는 탐사선을 관제팀이 되어 6개 미션으로 살려 내며, 장면마다 중력 렌즈, S2 별의 공전, 지구 압축, 자유 낙하, 스파게티 효과, 탈출 궤적 애니메이션이 움직인다. 강착 원반이 도는 블랙홀이 배경에 계속 보이고 선택에 따라 결말이 갈린다. 인터랙티브 프레젠테이션, 분기형 퀴즈 게임, 우주 시뮬레이션.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbit&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--void:#07060f;--paper:#ece7f5;--dust:#8a83a8;--gold:#ffc27a;--glow:#fff0d9;--lens:#7fb4ff;--alarm:#ff4d5e;--log:rgba(12,10,28,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--void);color:var(--paper);font:clamp(15px,1.12vw,21px)/1.6 'IBM Plex Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+h1,h2,h3{margin:0 0 .45em;font-weight:400;line-height:1.1}
+h2{font:400 clamp(26px,2.4vw,44px)/1.15 'Orbit','IBM Plex Sans KR',sans-serif}
+h3{font-size:1em;font-weight:700;color:var(--gold);margin:1.1em 0 .3em}
+p{margin:.4em 0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lens);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#hud{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:clamp(12px,2vw,34px);padding:0 max(2vw,16px);z-index:3;background:linear-gradient(#07060ff0,#07060f00);font-size:.8em;white-space:nowrap;overflow:hidden}
+#hud[hidden]{display:none}
+#hud .n{font:400 1.35em 'Orbit',sans-serif;color:var(--glow)}
+#hud .k{color:var(--dust);margin-right:.5em}
+.cells{display:inline-flex;gap:3px;vertical-align:middle;margin-right:.5em}
+.cells i{width:9px;height:16px;background:#ffffff1a;border-radius:1px}
+.cells i.on{background:var(--gold)}
+.low .cells i.on{background:var(--alarm)}
+#hMis{font-family:'Orbit',sans-serif;color:var(--gold)}
+@media(max-width:760px){#hud .opt{display:none}}
+</style>
+<header id="hud" hidden>
+  <span id="hMis"></span>
+  <span id="hFuelBox"><span class="k">연료</span><span class="cells" id="hCells"></span><span class="n" id="hFuelT"></span></span>
+  <span class="opt"><span class="k">최대 속력</span><span class="n" id="hV"></span></span>
+  <span><span class="k">위치</span><span class="n" id="hR"></span></span>
+  <span class="opt"><span class="k">관측 데이터</span><span class="n" id="hD"></span></span>
+</header>
+
+<style>
+#stage{position:fixed;top:56px;bottom:60px;left:0;right:0;z-index:2}
+#vis{position:relative}
+.q{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%}
+.cap{position:absolute;top:10px;left:max(2vw,16px);max-width:min(600px,92%);padding:14px 18px;background:linear-gradient(90deg,rgba(7,6,15,.86),rgba(7,6,15,.5));border-left:2px solid var(--gold)}
+.mn{font-family:'Orbit',sans-serif;color:var(--gold);margin:0 0 .2em;font-size:.95em}
+.cap p{color:#d9d3e8}
+.dlg{margin:.6em 0 0;color:var(--lens)}
+.dlg p{margin:.15em 0}
+.keys{padding:12px max(2vw,16px) 10px;background:linear-gradient(0deg,rgba(7,6,15,.96),rgba(7,6,15,.7))}
+.qq{font:400 clamp(20px,1.7vw,32px)/1.25 'Orbit','IBM Plex Sans KR',sans-serif;margin:0 0 10px}
+.chs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.ch{display:flex;gap:14px;align-items:center;text-align:left;padding:12px 16px;border:1px solid rgba(255,194,122,.3);border-bottom:4px solid var(--gold);border-radius:6px;background:rgba(20,16,42,.92);min-height:64px;transition:background .15s,transform .15s}
+.ch:hover{background:rgba(48,32,64,.96);transform:translateY(-2px)}
+.ch kbd{flex:none;font:400 1.5em 'Orbit',sans-serif;color:var(--gold);width:1.4em;text-align:center}
+.ch span{font-weight:600;line-height:1.35}
+.ch em{display:block;font-style:normal;font-weight:400;font-size:.84em;color:var(--dust);margin-top:.15em}
+.vote{display:flex;align-items:center;gap:14px;margin-top:8px}
+.vote button{border:0;background:none;color:var(--dust);padding:.3em 0;min-height:36px;text-decoration:underline;text-underline-offset:3px}
+#vt{font:400 1.6em 'Orbit',sans-serif;color:var(--gold)}
+</style>
+
+<style>
+.x{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);height:100%}
+.log{overflow-y:auto;padding:clamp(16px,2vw,32px);background:var(--log);border-left:1px solid rgba(255,194,122,.22)}
+.f{position:relative;height:100%}
+.f #vis{position:absolute;inset:0}
+.ov{position:absolute;left:max(3vw,16px);bottom:clamp(16px,3vh,40px);max-width:min(660px,92%);padding:18px 22px;background:linear-gradient(90deg,rgba(7,6,15,.9),rgba(7,6,15,.55));border-left:2px solid var(--gold)}
+.ov.top{top:12vh;bottom:auto}
+.ov.wide{max-width:min(1100px,94%);top:12px;bottom:auto;max-height:calc(100% - 24px);overflow-y:auto}
+@media(max-width:1000px){#stage{overflow-y:auto}.x{grid-template-columns:1fr;grid-template-rows:44vh auto;height:auto;min-height:100%}.log{overflow:visible;border-left:0;border-top:1px solid rgba(255,194,122,.22)}.q{height:auto;min-height:100%;grid-template-rows:52vh auto}}
+.ban{display:inline-block;font-weight:700;padding:.25em .8em;border-radius:3px;margin-bottom:.7em}
+.ban.ok{background:var(--lens);color:#06101f}
+.ban.no{background:var(--alarm);color:#fff}
+.ban.v{background:#ffffff1a}
+.res{margin-top:1.1em;padding-top:.8em;border-top:1px solid rgba(255,194,122,.35)}
+.res b{color:var(--gold)}
+.sm{font-size:.84em;color:var(--dust)}
+.hi{color:var(--gold);font-weight:700}
+.ln{color:var(--lens);font-weight:700}
+ul,ol{padding-left:1.25em;margin:.35em 0}
+li{margin:.15em 0}
+table{border-collapse:collapse;width:100%;margin:.5em 0;font-size:.92em}
+td,th{border-bottom:1px solid #ffffff1c;padding:.35em .5em;text-align:left}
+th{color:var(--dust);font-weight:600}
+.en{color:var(--dust);font-weight:400;font-size:.8em}
+</style>
+
+<style>
+.eq{font:italic 1.22em/1.4 'Cambria Math','Times New Roman',serif;display:flex;justify-content:center;align-items:center;gap:.35em;flex-wrap:wrap;margin:.5em 0;color:var(--glow)}
+.f2{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle}
+.f2>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
+.f2>span:last-child{padding:0 .25em}
+.sq{display:inline-flex;align-items:center}
+.sq>i{font-style:normal;font-size:1.35em;margin-right:-.05em}
+.sq>span{border-top:1.5px solid currentColor;padding-top:.05em}
+.bx{border:1.5px solid var(--gold);border-radius:4px;padding:.12em .55em}
+.eq sub{font-style:normal;font-family:'IBM Plex Sans KR',sans-serif;font-size:.55em}
+.ctl{display:grid;grid-template-columns:minmax(6em,8.5em) minmax(0,1fr) minmax(5.5em,8em);gap:10px;align-items:center}
+.ctl output{text-align:right;font-family:'Orbit',sans-serif;color:var(--glow)}
+input[type=range]{width:100%;accent-color:var(--gold);height:44px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px 18px;margin:.8em 0}
+.kpi small{display:block;color:var(--dust);font-size:.78em}
+.kpi b{font:400 1.35em 'Orbit',sans-serif;color:var(--glow)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:.9em}
+.btns button{border:1px solid rgba(255,194,122,.4);background:rgba(20,16,42,.9);border-radius:4px;padding:.4em 1em;min-height:44px}
+.btns button.go{background:var(--gold);color:#1a0f00;border:0;font-weight:700}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;flex-wrap:wrap}
+.chk input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
+.chk input[type=number]{width:5em;font:inherit;background:#0c0a1c;color:inherit;border:1px solid #ffffff2a;border-radius:4px;padding:2px 6px}
+.person{display:flex;align-items:flex-end;justify-content:center;height:230px;overflow:hidden}
+.person svg{transform-origin:50% 100%;transition:transform .3s}
+#verd{font:400 1.35em 'Orbit',sans-serif;margin:.4em 0}
+</style>
+
+<style>
+  .title h1{word-break:keep-all;font:400 clamp(52px,7.2vw,124px)/.98 'Orbit','IBM Plex Sans KR',sans-serif;margin:0 0 .25em;color:var(--glow)}
+.title .sub{font-size:1.1em;color:#d9d3e8}
+.title .hint{color:var(--dust);font-size:.8em;margin-top:1.4em}
+.start{font:400 1.25em 'Orbit',sans-serif;padding:.55em 1.5em;border:0;border-radius:4px;background:var(--gold);color:#1a0f00;margin-top:.9em;min-height:48px}
+.warn{font-family:'Orbit',sans-serif;color:var(--alarm);margin:.8em 0;line-height:1.45;animation:blink 1s steps(2) 5}
+@keyframes blink{50%{opacity:.25}}
+.tag{font-family:'Orbit',sans-serif;font-size:1.05em;margin:0}
+.good .tag{color:var(--lens)} .bad .tag{color:var(--alarm)}
+.sys{font:400 1.5em 'Orbit',sans-serif;color:var(--alarm);margin:.5em 0}
+.quote{font:400 clamp(26px,2.8vw,50px)/1.25 'Orbit','IBM Plex Sans KR',sans-serif;color:var(--glow);margin:.6em 0 .2em}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:4px 24px;margin:.6em 0}
+.chips div{padding:.4em 0;border-bottom:1px solid #ffffff1c}
+.chips b{color:var(--gold);font-family:'Orbit',sans-serif;font-weight:400;display:block}
+</style>
+<main id="stage" aria-live="polite"></main>
+
+<style>
+#bar{position:fixed;bottom:0;left:0;right:0;height:60px;display:flex;align-items:center;gap:10px;padding:0 max(2vw,16px);z-index:3;background:linear-gradient(#07060f00,#07060ff2)}
+#bar button{border:1px solid #ffffff26;background:rgba(20,16,42,.85);border-radius:4px;padding:.3em 1em;min-height:44px;font-size:.85em}
+#bar #nx{background:var(--gold);color:#1a0f00;border:0;font-weight:700}
+#bar button:disabled{opacity:.35;cursor:default}
+#bar .sp{flex:1}
+#prog{font:400 .8em 'Orbit',sans-serif;color:var(--dust)}
+#notes{position:fixed;left:max(2vw,16px);right:max(2vw,16px);bottom:64px;max-height:34vh;overflow:auto;background:#141127f2;border:1px solid var(--gold);border-radius:6px;padding:.8em 1.1em;z-index:4;font-size:.9em}
+#notes[hidden]{display:none}
+#notes b{color:var(--gold)}
+#toast{position:fixed;left:50%;top:66px;transform:translateX(-50%);background:var(--gold);color:#1a0f00;font-weight:700;padding:.4em 1em;border-radius:4px;z-index:5;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+@media(max-width:600px){#bar .opt{display:none}}
+</style>
+<div id="notes" hidden></div>
+<div id="toast"></div>
+<nav id="bar">
+  <button id="bk" type="button">이전</button>
+  <button id="nx" type="button">다음</button>
+  <span id="prog"></span>
+  <span class="sp"></span>
+  <button id="bn" type="button" class="opt">발표자 메모 (N)</button>
+  <button id="bf" type="button" class="opt">전체화면 (F)</button>
+  <button id="bh" type="button">처음으로</button>
+</nav>
+
+<script>
+{
+/* ================= 공통 ================= */
+const $=s=>document.querySelector(s);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const GMs=1.32712e20, RS=2953.3, G0=9.8, MBH=4e6;
+const F=(n,d)=>`<span class="f2"><span>${n}</span><span>${d}</span></span>`;
+const SQ=x=>`<span class="sq"><i>√</i><span>${x}</span></span>`;
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=v=>{const [m,e]=v.toExponential(2).split('e');return `${m} × 10${String(+e).split('').map(c=>SUP[c]).join('')}`};
+const kr=v=>{const a=Math.abs(v);
+  if(a>=1e12)return sci(v);
+  if(a>=1e8)return Number((v/1e8).toPrecision(3)).toLocaleString()+'억';
+  if(a>=1e5)return Math.round(v/1e4).toLocaleString()+'만';
+  if(a>=100)return Math.round(v).toLocaleString();
+  if(a>=1e-3||a===0)return String(Number(v.toPrecision(3)));
+  return sci(v);};
+const len=m=>m>=1e7?kr(m/1e3)+' km':m>=1e3?Number((m/1e3).toPrecision(3)).toLocaleString()+' km':m>=1?Number(m.toPrecision(3))+' m':Number((m*1e3).toPrecision(2))+' mm';
+const tidal=(M,rRs,L)=>{const r=rRs*RS*M;return 2*GMs*M*L/r**3};
+const budget=f=>0.1*f/100;
+const vin=(r,r0,fall)=>fall&&r<r0?Math.sqrt(1/r-1/r0):0;
+const need=(r,r0,fall)=>vin(r,r0,fall)+1/Math.sqrt(r);
+/* 반지름 방향 운동 적분: 단위 Rs=1, c=1 → GM=0.5 */
+function integ(r0,v0){let r=r0,v=v0,t=0;const pts=[[0,r]];
+  const top=v0*v0>=1/r0?r0*20:Math.min(1e6,Math.max(r0*1.6,1.3/(1/r0-v0*v0)));
+  for(let i=0;i<60000;i++){const dt=0.01*Math.pow(r,1.5);v+=-0.5/(r*r)*dt;r+=v*dt;t+=dt;if(i%20===0)pts.push([t,r]);if(r>=top||r<=1)break}
+  pts.push([t,Math.max(1,r)]);return {pts,top,esc:r>=top&&v>0,t}}
+const fresh=()=>({fuel:100,r:200,r0:200,fall:false,data:0,last:null,m4:null,m6:null,end:null,log:[]});
+let S=fresh(), cur='title', H=[], CK={}, VP={}, T0=performance.now();
+
+const ban=()=>{const l=S.last;if(!l)return'';return l.ok?`<div class="ban ok">정답 · 관측 데이터 +1</div>`:`<div class="ban no">오답 (${l.k} 선택) · 항로 보정이 늦어져 연료 −5%</div>`};
+const quiz=(ans,res)=>({ans,res});
+let pending=null;
+function CH(list,fn){pending=fn||null;return `<div class="chs">${list.map(([k,t,s])=>`<button type="button" class="ch" data-ch="${k}"><kbd>${k}</kbd><span>${t}${s?`<em>${s}</em>`:''}</span></button>`).join('')}</div><div class="vote"><button type="button" id="vbtn">손 들기 투표 10초 (V)</button><span id="vt"></span></div>`}
+const Q=(cap,q,ch)=>`<div class="q"><div id="vis"><div class="cap">${cap}</div></div><div class="keys"><p class="qq">${q}</p>${ch}</div></div>`;
+const X=log=>`<div class="x"><div id="vis"></div><div class="log">${log}</div></div>`;
+const FV=(ov,cls='')=>`<div class="f"><div id="vis"></div><div class="ov ${cls}">${ov}</div></div>`;
+
+/* ================= 장면 ================= */
+const SC={};
+const ORDER=['title','prologue','rules','m1','m1r','m2','m2r','m3','m3r','m4','m4r','m4d','m4o','m5','m5r1','m5r2','m5r3','m6','m6s','m6q','end-good','end-fuel','end-horizon','final','summary','credits'];
+
+SC.title={bg:[.7,.47,.17,.08,1,0],hud:false,next:'prologue',
+html:()=>FV(`<div class="title"><p class="mn">물리학 자율 탐구 발표 · 청중 참여형 관제 시뮬레이션</p><h1>블랙홀에서<br>살아남기</h1>
+<p class="sub">역학적 분석을 통한 블랙홀 근처에서의 생존 및 탈출 가능성 탐구</p>
+<button class="start" data-go="prologue" type="button">관제 시작</button>
+<p class="hint">→ 스페이스 클리커: 다음 / ← 이전 / 1 2 3: 선택 / V: 투표 타이머 / F: 전체화면 / N: 발표자 메모</p></div>`),
+note:'<b>0:00~0:40</b> 오프닝. 같은 폴더의 videos/opening.mp4가 있으면 다음 장면에서 자동 재생된다.'};
+
+SC.prologue={bg:[.6,.36,.08,.025,1,0],hud:false,next:'rules',vis:'cockpit',video:'opening.mp4',
+html:()=>FV(`<p class="mn">서기 2050년 12월 16일</p><h2>블랙홀 탐사선 HANSEO-01, 항법 장치 고장</h2>
+<p>인류 최초의 블랙홀 근접 탐사 도중 항법 장치가 멈추고, 정체불명의 천체가 탐사선을 끌어당기기 시작한다. 남은 것은 제한된 연료와 고등학교 물리학뿐.</p>
+<p class="warn">WARNING / NAVIGATION SYSTEM FAILURE<br>UNKNOWN GRAVITATIONAL SOURCE DETECTED</p>
+<div class="dlg"><p>“야, 우리 물리 시간에 이거 배웠잖아.”</p><p>“……너 그때 자고 있었잖아.”</p></div>`,'top'),
+note:'<b>0:40~1:30</b> 조원 두 명이 대사를 읽는다. 창밖에 블랙홀이 보이고 경고등이 깜빡인다.'};
+
+SC.rules={bg:[.5,.5,0,0,0,.15],next:'m1',vis:'shipDia',
+html:()=>X(`<h2>여러분은 지금부터 지상 관제팀입니다</h2>
+<p>저희가 살아서 돌아갈 수 있을지는 여러분의 선택에 달려 있습니다.</p>
+<ol><li>미션마다 <b>손을 들어 투표</b>, 다수결로 정합니다.</li>
+<li>정답이면 <span class="ln">관측 데이터 +1</span>, 오답이면 <span class="hi">연료 −5%</span>.</li>
+<li>연료가 곧 탈출 속력입니다. 100%일 때 최대 <b>광속의 10%</b>, 남은 연료에 비례.</li>
+<li>마지막 미션에서 <b>남은 연료와 위치</b>로 생존이 계산됩니다.</li></ol>
+<p class="sm">화면 위 계기판에 연료, 최대 속력, 위치(사건의 지평선 반지름 R<sub>s</sub>의 몇 배인지)가 실시간으로 표시됩니다.</p>`),
+note:'규칙은 30초 안에. 왼쪽 그림의 연료 탱크가 오답마다 줄어든다고 말해 준다.'};
+
+SC.m1={m:1,bg:[.5,.5,0,0,0,.45],vis:'scope',quiz:quiz('B','m1r'),
+html:()=>Q(`<p class="mn">MISSION 01</p><h2>아무것도 없는데 별빛이 휘어진다</h2><p>관측 화면 속, 하나였던 별이 둘로 갈라지고 휘어진다.</p><div class="dlg"><p>“야, 저기 별이 원래 두 개였냐?”</p><p>“아니, 관측 기록엔 하나뿐인데?”</p></div>`,
+'별이 여러 개로 보이는 이유는?',CH([['A','관측 망원경의 렌즈에 금이 갔다'],['B','보이지 않는 거대한 질량이 빛의 경로를 휘게 했다'],['C','별이 실제로 여러 개로 쪼개졌다']])),
+note:'<b>1:30~</b> 정답 B. 망원경 화면 속 밝은 별이 지나가면서 두 개로 갈라지고 고리가 되는 순간을 가리키며 질문.'};
+
+SC.m1r={m:1,bg:[.5,.5,0,0,0,.6],vis:'lensSide',next:'m2',
+init:()=>{VP.off=.55;const s=$('#m1s');s.oninput=()=>{VP.off=+s.value;$('#m1v').textContent=Math.abs(VP.off)<.04?'정렬: 아인슈타인 고리':'어긋남 '+Math.abs(VP.off).toFixed(2)};s.oninput()},
+html:()=>X(`${ban()}<h2>중력 렌즈 <span class="en">Gravitational lensing</span></h2>
+<p>질량이 <b class="hi">시공간을 휘게</b> 하고, 빛은 휘어진 시공간을 따라 간다. 같은 별빛이 천체의 위아래로 돌아 들어와 <b>상이 두 개</b>로 보인다.</p>
+<div class="ctl"><label for="m1s">별의 위치</label><input id="m1s" type="range" min="-1" max="1" step="0.01" value="0.55"><output id="m1v"></output></div>
+<p class="sm">슬라이더를 가운데로 옮기면 별이 천체 바로 뒤에 놓이고, 빛이 고리로 보이는 <b>아인슈타인 고리</b> <span class="en">Einstein ring</span>가 생긴다. 오른쪽 위 원이 탐사선에서 보이는 모습.</p>
+<h3>직접 해볼 탐구</h3><p class="sm">검은 종이 위 흰 점을 와인잔 받침으로 보면 비슷하게 휜다. 단 유리는 굴절, 중력 렌즈는 시공간 곡률 때문이라 원리가 다르다.</p>
+<div class="res"><b>미션 결과</b> 고밀도 천체가 있을 가능성 발견. 렌즈만으로는 블랙홀이라 확정할 수 없다 → 질량을 재야 한다.</div>`),
+note:'슬라이더를 0으로 옮겨 아인슈타인 고리를 만든다. 휘어진 격자는 시공간의 휘어짐을 그림으로 나타낸 것.'};
+
+SC.m2={m:2,bg:[.5,.5,0,0,0,.45],vis:'orbit',vp:{rev:0,a:1000,T:16},quiz:quiz('B','m2r'),
+html:()=>Q(`<p class="mn">MISSION 02</p><h2>보이지 않는 천체의 무게를 알아내라</h2><p>그 천체 주위를 아주 빠르게 도는 별이 보인다. 우리은하 중심을 도는 실제 별 <b>S2</b>의 궤도다.</p><p class="sm">공전 주기 약 16년 · 궤도 긴반지름 약 1,000 AU</p>`,
+'빛도 안 나오는 천체의 질량, 어떻게 구할까?',CH([['A','천체의 밝기를 측정해 질량을 추정한다'],['B','주변 별의 공전 주기와 궤도 크기를 잰다'],['C','천체의 지름을 재서 밀도와 곱한다']])),
+note:'<b>1:30~3:00</b> 정답 B. 별이 가운데 가까이 올 때 확 빨라지는 것(케플러 제2법칙)도 짚어 준다.'};
+
+SC.m2r={m:2,bg:[.5,.5,0,0,0,.5],vis:'orbit',vp:{rev:1,a:1000,T:16},next:'m3',
+init:()=>{const a=$('#ka'),t=$('#kt');const f=()=>{const A=+a.value,T=+t.value,M=A**3/T**2;VP.a=A;VP.T=T;
+ $('#kav').textContent=A.toLocaleString()+' AU';$('#ktv').textContent=T.toFixed(1)+'년';
+ $('#kM').textContent=kr(M)+' 배';$('#kkg').textContent=sci(M*1.989e30)+' kg'};a.oninput=t.oninput=f;f()},
+html:()=>X(`${ban()}<h2>케플러 제3법칙 <span class="en">Kepler's third law</span></h2>
+<div class="eq">${F('GMm','r²')} = ${F('mv²','r')}, v = ${F('2πr','T')} → <span class="bx">M = ${F('4π²a³','GT²')}</span></div>
+<p class="sm">AU와 년 단위로 쓰면 M = a³/T² (태양 질량 단위). 지구(1 AU, 1년)를 넣으면 1이 나와 검산된다.</p>
+<div class="ctl"><label for="ka">긴반지름 a</label><input id="ka" type="range" min="900" max="1100" step="5" value="1000"><output id="kav"></output></div>
+<div class="ctl"><label for="kt">공전 주기 T</label><input id="kt" type="range" min="14" max="18" step="0.1" value="16"><output id="ktv"></output></div>
+<div class="kpi"><div><small>태양 질량의</small><b id="kM"></b></div><div><small>킬로그램</small><b id="kkg"></b></div></div>
+<p class="sm">a를 1% 크게 재면 질량 약 3%↑, T를 1% 크게 재면 약 2%↓ (오차 분석).</p>
+<div class="res"><b>미션 결과</b> 태양 약 400만 개의 질량이 S2 궤도보다 작은 공간에 있다 → <b>초대질량 블랙홀</b> 궁수자리 A* <span class="en">Sagittarius A*</span>.</div>`),
+note:'슬라이더를 움직이면 왼쪽 궤도의 크기와 속도도 같이 바뀐다. 실제 관측값도 약 400만 태양 질량 규모(ESO).'};
+
+SC.m3={m:3,bg:[.5,.5,0,0,0,.4],vis:'compress',vp:{rev:0},quiz:quiz('C','m3r'),
+html:()=>Q(`<p class="mn">MISSION 03</p><h2>돌아올 수 없는 경계선을 찾아라</h2><p>얼마나 가까이 가도 되는지 알아내기 전에, 감 잡기 질문.</p>`,
+'지구 전체를 블랙홀로 만들려면 어느 크기까지 압축해야 할까?',CH([['A','축구장 크기','약 100 m'],['B','농구공 크기','지름 약 24 cm'],['C','구슬 크기','지름 약 1.8 cm']])),
+note:'<b>3:00~5:00</b> 정답 C. 지구가 계속 쪼그라드는 애니메이션을 보여 주며 투표.'};
+
+SC.m3r={m:3,bg:[.5,.5,0,0,0,.55],vis:'escape',next:'m4',
+html:()=>X(`${ban()}<h2>슈바르츠실트 반지름 <span class="en">Schwarzschild radius</span></h2>
+<div class="eq">${F('1','2')}mv² − ${F('GMm','r')} = 0 → <span class="bx">v<sub>e</sub> = ${SQ(F('2GM','r'))}</span></div>
+<div class="eq">v<sub>e</sub> = c → <span class="bx">R<sub>s</sub> = ${F('2GM','c²')}</span></div>
+<table><tr><th>천체</th><th>R<sub>s</sub></th></tr><tr><td>지구</td><td>${len(RS*3.003e-6)}</td></tr><tr><td>태양</td><td>${len(RS)}</td></tr><tr><td>태양의 400만 배</td><td class="hi">${len(RS*MBH)}</td></tr></table>
+<p class="sm">왼쪽: 탐사선이 다가갈수록 탈출 속도 계기가 올라가 R<sub>s</sub>에서 광속에 닿는다. 100 R<sub>s</sub>에서 10%, 4 R<sub>s</sub>에서 50%.</p>
+<h3>심화</h3><p class="sm">뉴턴역학으로 구한 값이 사건의 지평선 <span class="en">event horizon</span> 반지름과 우연히 같다. 하지만 지평선 안에서 빛이 못 나오는 이유는 일반 상대성 이론으로만 설명된다: 안쪽엔 바깥으로 가는 미래의 경로가 없다.</p>
+<div class="res"><b>미션 결과</b> 우리 블랙홀의 R<sub>s</sub> ≈ 1,181만 km. HANSEO-01은 지금 <b>200 R<sub>s</sub></b> (약 24억 km).</div>`),
+note:'왼쪽 계기가 100%에 닿는 순간을 기다렸다가 “여기가 돌아올 수 없는 경계”라고 말한다.'};
+
+SC.m4={m:4,bg:[.5,.5,0,0,0,.45],vis:'split',vp:{mode:'q'},quiz:quiz('B','m4r'),
+html:()=>Q(`<p class="mn">MISSION 04</p><h2>엔진을 켤 것인가, 끌 것인가?</h2><p>중력이 점점 세진다. 긴급회의. 엔진을 켜고 버틸까, 끄고 떨어질까?</p>`,
+'어느 쪽에서 승무원이 무중력을 느낄까?',CH([['A','엔진을 켜고 위치를 유지할 때'],['B','엔진을 끄고 자유 낙하할 때'],['C','둘 다 아니다','블랙홀 근처는 중력이 너무 세서 무중력이 불가능']])),
+note:'<b>5:00~6:30</b> 정답 B. 창문 안은 아직 가려져 있다. 결과 화면에서 승무원 모습이 드러난다.'};
+
+SC.m4r={m:4,bg:[.5,.5,0,0,0,.55],vis:'split',vp:{mode:'r'},next:'m4d',
+html:()=>X(`${ban()}<h2>등가 원리 <span class="en">Equivalence principle</span></h2>
+<p>자유 낙하하면 탐사선과 승무원이 <b>같은 가속도</b>로 떨어져 서로 누르지 않는다. 중력은 그대로인데 몸무게가 0이 된다.</p>
+<table><tr><th></th><th>위치 유지</th><th>자유 낙하</th></tr><tr><td>엔진 추력</td><td>필요</td><td>불필요</td></tr><tr><td>겉보기 무게</td><td>약 10배</td><td class="ln">0</td></tr><tr><td>조석력</td><td>있음</td><td>있음</td></tr><tr><td>블랙홀까지 거리</td><td>일정</td><td class="hi">줄어듦</td></tr></table>
+<p class="sm">200 R<sub>s</sub>에서 버티려면 약 95 m/s², 지구 중력의 약 10배로 계속 밀어야 한다.</p>
+<h3>직접 해볼 실험</h3><p class="sm">스마트폰 가속도 센서를 책상 위, 엘리베이터 출발·정지 순간에 비교. 가속도계는 중력이 아니라 지지력에 의한 가속도를 잰다.</p>
+<div class="res"><b>그런데</b> 무중력이면 안전할까? 몸 각 부분에 걸리는 중력 차이는 남고, 떨어지는 동안 속도가 붙는다.</div>`),
+note:'왼쪽 가속도계 값이 95와 0으로 갈린다. 반전 질문이 미션 05, 06으로 이어진다.'};
+
+SC.m4d={m:4,bg:[.5,.5,0,0,0,.5],vis:'split',vp:{mode:'d'},ck:'m4',
+html:()=>Q(`<p class="mn">MISSION 04 결정</p><h2>이제 진짜 선택입니다, 관제팀</h2><p>탐사선은 200 R<sub>s</sub>에 멈춰 있다.</p>`,
+'어떻게 할까?',CH([['A','엔진으로 버틴다','위치 유지 · 연료 −15% · 승무원은 지구 중력의 약 10배를 견딘다'],['B','엔진을 끄고 자유 낙하','연료 소모 0 · 무중력 · 대신 150 R<sub>s</sub>까지 끌려 내려간다']],
+k=>{if(k==='A'){S.fuel=Math.max(0,S.fuel-15);S.m4='A'}else{S.fall=true;S.r0=200;S.r=150;S.m4='B'}return'm4o'})),
+note:'정답이 없는 선택. 결과는 미션 06에서 드러난다.'};
+
+SC.m4o={m:4,bg:[.5,.5,0,0,0,.5],vis:'split',vp:{mode:'o'},next:'m5',
+html:()=>X(S.m4==='A'?`<div class="ban v">관제팀 결정: 엔진으로 버틴다</div><h2>200 R<sub>s</sub>에서 위치 유지 중</h2><p>엔진이 최대 출력으로 버틴다. 승무원은 의자에 짓눌려 몸무게의 10배를 느낀다.</p><div class="kpi"><div><small>남은 연료</small><b>${S.fuel}%</b></div><div><small>최대 속력</small><b>${budget(S.fuel).toFixed(3)}c</b></div></div>`
+:`<div class="ban v">관제팀 결정: 자유 낙하</div><h2>HANSEO-01, 자유 낙하 중</h2><p>엔진이 꺼지고 승무원이 둥둥 떠오른다. 아무 힘도 느껴지지 않는다.</p><p>…150 R<sub>s</sub> 통과.</p><div class="kpi"><div><small>낙하 속도</small><b class="hi">${vin(150,200,true).toFixed(3)}c</b></div><div><small>초속</small><b>약 ${Math.round(vin(150,200,true)*299792).toLocaleString()} km</b></div></div>`),
+note:''};
+
+SC.m5={m:5,bg:[.5,.5,0,0,0,.45],vis:'twoBH',quiz:quiz('B','m5r1'),
+html:()=>Q(`<p class="mn">MISSION 05 · 핵심 탐구</p><h2>스파게티가 되기 전에 살아남아라</h2><p>블랙홀의 질량이 클수록 정말 더 위험할까?</p><p class="sm">기준: 사건의 지평선을 지나는 순간, 몸이 받는 힘</p>`,
+'반드시 블랙홀에 떨어져야 한다면, 어느 쪽?',CH([['A','태양 질량의 10배인 블랙홀'],['B','태양 질량의 400만 배인 블랙홀']])),
+note:'<b>6:30~9:30</b> 정답 B. 직관적으로 작은 블랙홀을 고르는 사람이 많다.'};
+
+SC.m5r1={m:5,bg:[.5,.5,0,0,0,.55],vis:'tidal',next:'m5r2',
+html:()=>X(`${ban()}<h2>스파게티 효과 <span class="en">Spaghettification</span></h2>
+<p>발이 머리보다 블랙홀에 가까워 <b>더 세게</b> 당겨진다. 그 차이가 몸을 세로로 늘이고 가로로 누른다. 왼쪽 점들의 고리가 타원이 되는 것이 바로 조석력 <span class="en">tidal force</span>.</p>
+<div class="eq">g<sub>발</sub> = ${F('GM','r²')}, g<sub>머리</sub> = ${F('GM','(r+L)²')}</div>
+<h3>미분으로 정리</h3>
+<div class="eq">g′(r) = −${F('2GM','r³')} → <span class="bx">Δg ≈ ${F('2GML','r³')}</span></div>
+<p>몸을 늘이는 원인은 중력의 크기가 아니라 <b class="hi">중력 가속도의 공간적 변화율</b>. 그래서 자유 낙하 중에도 남는다.</p>
+<p class="sm">일반 중력은 거리의 제곱, 조석 가속도 차이는 세제곱에 반비례: 거리가 절반이면 8배, 10분의 1이면 1,000배.</p>
+<table><tr><th>독립변인</th><td>블랙홀 질량, 중심까지 거리</td></tr><tr><th>종속변인</th><td>머리와 발의 가속도 차이</td></tr><tr><th>통제변인</th><td>길이 1.8 m, 낙하 방향, 회전 없는 블랙홀</td></tr></table>`),
+note:'미분을 쓰는 부분. 왼쪽 고리가 늘어나는 모습을 가리킨다.'};
+
+SC.m5r2={m:5,bg:[.5,.5,0,0,0,.55],vis:'fall2',next:'m5r3',
+init:()=>{const t=$('#tm');const f=()=>{const M=10**(+t.value),dg=tidal(M,1,1.8),x=dg/G0;
+ $('#tmv').textContent='태양의 '+kr(M)+'배';$('#tRs').textContent=len(RS*M);$('#tDg').textContent=kr(dg)+' m/s²';
+ $('#tX').textContent='지구 중력의 '+(x>=1?kr(x):Number(x.toPrecision(2)))+'배';
+ const st=x<=1?1:Math.min(2.1,1+0.16*Math.log10(x));$('#pp').style.transform=`scale(${1/Math.sqrt(st)},${st})`;
+ $('#tV').textContent=x>100?'몸이 늘어나 찢어진다':x>3?'버티기 어렵다':'거의 아무것도 못 느낀다'};t.oninput=f;f()},
+html:()=>X(`<h2>질량이 클수록 지평선에서는 오히려 약하다</h2>
+<div class="eq">r = R<sub>s</sub> = ${F('2GM','c²')} 대입 → <span class="bx">Δg = ${F('Lc⁶','4G²M²')}</span> ∝ ${F('1','M²')}</div>
+<p>질량이 10배 커지면 지평선에서의 조석 가속도 차이는 <b class="hi">100분의 1</b>. 지평선 반지름도 같이 커지기 때문이다.</p>
+<div class="ctl"><label for="tm">블랙홀 질량</label><input id="tm" type="range" min="1" max="7.6" step="0.01" value="1"><output id="tmv"></output></div>
+<div class="kpi"><div><small>지평선 반지름</small><b id="tRs"></b></div><div><small>머리–발 가속도 차이</small><b id="tDg"></b></div><div><small>비교</small><b id="tX"></b></div></div>
+<div class="person"><svg id="pp" width="42" height="120" viewBox="0 0 70 200" aria-label="늘어나는 사람"><circle cx="35" cy="22" r="16" fill="#ece7f5"/><ellipse cx="37" cy="22" rx="10" ry="7" fill="#ffc27a"/><rect x="20" y="42" width="30" height="72" rx="12" fill="#ece7f5"/><rect x="4" y="46" width="12" height="60" rx="6" fill="#d9d4e6"/><rect x="54" y="46" width="12" height="60" rx="6" fill="#d9d4e6"/><rect x="21" y="112" width="12" height="86" rx="6" fill="#d9d4e6"/><rect x="37" y="112" width="12" height="86" rx="6" fill="#d9d4e6"/></svg></div>
+<p style="text-align:center" class="hi" id="tV"></p>
+<p class="sm">단, <b>같은 거리</b>에서 비교하면 무거운 쪽이 더 세다. 무엇을 같게 두느냐에 따라 결론이 달라진다.</p>`),
+note:'왼쪽: 작은 블랙홀(왼쪽 열)에서는 지평선에 닿기 전에 몸이 늘어나고, 큰 블랙홀(오른쪽 열)은 멀쩡히 통과. 슬라이더를 10배에서 400만 배까지 밀어 사람이 원래대로 돌아오는 걸 보여 준다.'};
+
+SC.m5r3={m:5,bg:[.5,.5,0,0,0,.55],vis:'lengths',next:'m6',
+html:()=>X(`<h2>사람과 우주선, 무엇이 먼저 한계에 닿을까?</h2>
+<div class="eq">Δg ∝ L</div>
+<table><tr><th>대상</th><th>길이</th><th>가속도 차이</th></tr>${[['소형 로봇',.3],['사람',1.8],['소형 탐사선',15],['HANSEO-01',30],['대형 우주선',150]].map(([n,L])=>`<tr><td>${n}</td><td>${L} m</td><td>${Number((L/.3).toPrecision(3))}배</td></tr>`).join('')}</table>
+<h3>새로 생기는 공학적 질문</h3>
+<ul><li>탐사선은 작게 만드는 것이 유리할까?</li><li>여러 소형 탐사선으로 나누면? → <b>분리형 모듈 우주선</b></li><li>긴 축은 어느 방향으로 둘까?</li></ul>
+<p class="sm">한계: 가속도 차이만으로 파손 여부를 정할 수 없다. 재료의 강도, 구조, 노출 시간까지 따져야 한다.</p>`),
+note:'공학 진로와 연결하는 부분. 시간이 부족하면 넘어가도 된다.'};
+
+SC.m6={m:6,bg:[.5,.5,0,0,0,.5],vis:'radar',next:'m6s',
+html:()=>{const b=budget(S.fuel),n=need(S.r,S.r0,S.fall);return X(`<p class="mn">MISSION 06</p><h2>마지막 탈출 기회</h2>
+<table><tr><th>탐사 대상</th><td>태양 질량의 400만 배</td></tr><tr><th>탐사선 · 승무원</th><td>30 m · 1.8 m</td></tr><tr><th>최대 출발 속력</th><td>광속의 10% (연료 100%, 연료에 비례 가정)</td></tr><tr><th>회전 · 주변 물질</th><td>고려하지 않음</td></tr></table>
+<h3>정지 상태에서 탈출</h3><div class="eq">r<sub>min</sub> = ${F('2GM','v²<sub>max</sub>')} = 100 R<sub>s</sub> <span class="sm" style="font-style:normal">(0.1c일 때)</span></div>
+<h3>이미 떨어지고 있다면</h3><div class="eq">Δv<sub>필요</sub> = v<sub>낙하</sub> + v<sub>e</sub></div>
+<div class="kpi"><div><small>탈출에 필요한 속도 변화</small><b class="hi">${n.toFixed(4)}c</b></div><div><small>우리 최대 속력 (연료 ${S.fuel}%)</small><b class="ln">${b.toFixed(4)}c</b></div></div>
+<p class="sm">왼쪽 레이더: 빨간 구역 = 지금 연료로는 정지 상태에서도 탈출할 수 없는 영역.</p>`)},
+note:'<b>9:30~11:30</b> 레이더에서 탐사선 점이 빨간 구역 밖인지 안인지 먼저 보여 준다.'};
+
+SC.m6s={m:6,bg:[.5,.5,0,0,0,.6],vis:'traj',next:'m6q',
+init:()=>{const g=i=>$('#'+i);
+ const load=()=>{g('sm').value=Math.log10(MBH);g('sr').value=S.r;g('sf').value=S.fuel;g('sl').value=30;g('sfa').checked=S.fall;g('sr0').value=S.r0;upd()};
+ function upd(){const M=10**(+g('sm').value),r=+g('sr').value,f=+g('sf').value,L=+g('sl').value,fall=g('sfa').checked,r0=Math.max(r,+g('sr0').value||r);
+  const b=budget(f),vi=vin(r,r0,fall),ve=1/Math.sqrt(r),nd=vi+ve;
+  g('smv').textContent='태양의 '+kr(M)+'배';g('srv').textContent=r+' Rs';g('sfv').textContent=f+'%';g('slv').textContent=L+' m';
+  g('o1').textContent=len(RS*M);g('o2').textContent=ve.toFixed(4)+'c';g('o3').textContent=vi.toFixed(4)+'c';g('o4').textContent=b.toFixed(4)+'c';
+  g('o5').textContent=kr(tidal(M,r,1.8))+' m/s²';g('o6').textContent=kr(tidal(M,r,L))+' m/s²';
+  const v=g('verd');
+  if(r<=1){v.textContent='지평선 안쪽: 귀환 경로 없음';v.style.color='var(--alarm)'}
+  else if(nd<=b){v.textContent=`탈출 가능 · 여유 ${((b-nd)/b*100).toFixed(1)}%`;v.style.color='var(--lens)'}
+  else{v.textContent=`탈출 불가 · ${((nd-b)/b*100).toFixed(1)}% 부족`;v.style.color='var(--alarm)'}
+  VP.sim={r,f,fall,r0,b,vi};VP.path=integ(r,b-vi);VP.t0=performance.now()}
+ ['sm','sr','sf','sl','sr0'].forEach(i=>g(i).oninput=upd);g('sfa').onchange=upd;g('sload').onclick=load;g('sgo').onclick=()=>{VP.t0=performance.now()};load()},
+html:()=>X(`<h2>BLACK HOLE SURVIVAL SIMULATOR</h2>
+<p class="sm">조건을 바꾸면 왼쪽 레이더와 탈출 궤적이 바로 다시 계산됩니다.</p>
+<div class="ctl"><label for="sr">현재 거리</label><input id="sr" type="range" min="1" max="400" step="1"><output id="srv"></output></div>
+<div class="ctl"><label for="sf">남은 연료</label><input id="sf" type="range" min="0" max="100" step="1"><output id="sfv"></output></div>
+<div class="ctl"><label for="sm">블랙홀 질량</label><input id="sm" type="range" min="1" max="9.6" step="0.001"><output id="smv"></output></div>
+<div class="ctl"><label for="sl">우주선 길이</label><input id="sl" type="range" min="1" max="300" step="1"><output id="slv"></output></div>
+<label class="chk"><input id="sfa" type="checkbox"> 낙하 중, 출발 거리 <input id="sr0" type="number" min="2" max="400" value="200"> R<sub>s</sub></label>
+<p id="verd"></p>
+<div class="kpi"><div><small>지평선 반지름</small><b id="o1"></b></div><div><small>탈출 속도</small><b id="o2"></b></div><div><small>낙하 속도</small><b id="o3"></b></div><div><small>우리 최대 속력</small><b id="o4"></b></div><div><small>머리–발 가속도 차이</small><b id="o5"></b></div><div><small>우주선 양 끝</small><b id="o6"></b></div></div>
+<div class="btns"><button id="sgo" type="button" class="go">탈출 궤적 다시 재생</button><button id="sload" type="button">현재 HANSEO-01 상태 불러오기</button></div>`),
+note:'자체 제작 시뮬레이션. 거리를 100 Rs 아래로 내리거나 낙하 중을 켜면 궤적이 다시 블랙홀로 떨어지는 걸 보여 준다.'};
+
+SC.m6q={m:6,bg:[.5,.5,0,0,0,.5],vis:'radar',vp:{opts:1},ck:'m6',
+html:()=>Q(`<p class="mn">MISSION 06 최종 결정</p><h2>관제팀, 마지막 명령을 내려 주세요</h2><p>현재 ${S.r} R<sub>s</sub>${S.fall?', 낙하 중':', 정지'} · 연료 ${S.fuel}%</p>`,
+'언제 탈출할까?',CH([['A','지금 즉시 전속력 탈출','남은 연료를 모두 써서 바깥으로'],['B','100 R<sub>s</sub>까지 더 다가가 관측 후 탈출','엔진을 끄고 접근 · 관측 데이터 +2'],['C','사건의 지평선 안쪽까지 들어가 본다','인류 최초의 기록']],
+k=>{S.m6=k;if(k==='C')return'end-horizon';if(k==='B'){if(!S.fall){S.r0=S.r;S.fall=true}S.r=100;S.data+=2}
+ const n=need(S.r,S.r0,S.fall),b=budget(S.fuel);S.end={n,b};return n<=b+1e-9?'end-good':'end-fuel'})),
+note:'<b>11:30~13:00</b> 레이더의 A, B, C 지점을 가리키며 투표.'};
+
+const RW=()=>`<div class="btns"><button type="button" data-rw="m4">되감기: 미션 04 결정</button><button type="button" data-rw="m6">되감기: 미션 06 결정</button><button type="button" class="go" data-go="final">마지막 이야기</button></div>`;
+
+SC['end-good']={m:6,bg:[.8,.3,.035,.014,1,0],vis:'away',next:'final',video:'return.mp4',
+html:()=>FV(`<div class="good"><p class="tag">GOOD ENDING</p><h2>귀환 성공</h2>
+<p>필요한 속도 변화 <b>${S.end.n.toFixed(4)}c</b> ≤ 최대 속력 <b class="ln">${S.end.b.toFixed(4)}c</b> · 여유 ${((S.end.b-S.end.n)/S.end.b*100).toFixed(1)}%</p>
+<p>자체 계산으로 탈출 한계를 알고 여유를 두고 귀환했다. 휘어졌던 별빛이 제자리로 돌아온다. 모은 관측 데이터 <b>${S.data}</b>.</p>${RW()}</div>`),
+note:'<b>13:00~14:00</b> videos/return.mp4가 있으면 자동 재생. 되감기로 다른 결말도 보여 줄 수 있다.'};
+
+SC['end-fuel']={m:6,bg:[.5,.72,.13,.055,1,0],vis:'fallback',next:'final',
+html:()=>{const lost=S.log.filter(x=>x.includes('오답')).length*5,vi=vin(S.r,S.r0,S.fall);return FV(`<div class="bad"><p class="tag">BAD ENDING</p><h2>탈출 속도 미달</h2>
+<p>필요 <b class="hi">${S.end.n.toFixed(4)}c</b> &gt; 최대 속력 <b>${S.end.b.toFixed(4)}c</b></p>
+${S.fall?`<p>자유 낙하로 이미 블랙홀 쪽으로 <b>${vi.toFixed(4)}c</b>가 붙어 있었다. 무중력은 편했지만, 그 속도를 먼저 없애야 했다.</p><div class="eq">Δv<sub>필요</sub> = ${vi.toFixed(4)}c + ${(1/Math.sqrt(S.r)).toFixed(4)}c</div>`
+:`<p>연료가 부족했다. 오답으로 잃은 연료 ${lost}%. ${S.r} R<sub>s</sub>를 벗어나려면 최소 ${Math.ceil(S.end.n/0.1*1000)/10}%가 필요했다.</p>`}
+<p>엔진을 끝까지 태웠지만 탐사선은 다시 블랙홀로 끌려간다.</p>${RW()}</div>`)},
+note:'탐사선이 잠깐 올라갔다가 다시 떨어지는 궤적이 실제 운동 방정식으로 계산된 것.'};
+
+SC['end-horizon']={m:6,bg:[.5,.5,0,0,0,0],vis:'horizon',next:'final',
+html:()=>FV(`<div class="bad"><p class="tag">BAD ENDING</p><h2>사건의 지평선 통과</h2>
+<p>거대한 블랙홀이라 지평선을 지날 때 몸 양 끝의 가속도 차이는 <b>${kr(tidal(MBH,1,1.8))} m/s²</b>. 아무 이상도 못 느낀다.</p>
+<div class="dlg"><p>“어? 우리 멀쩡한데?”</p><p>“그럼 이제 돌아가면 되는 거 아니야?”</p></div>
+<p class="sys">RETURN PATH NOT FOUND</p>
+<p>우리는 살아 있습니다. 하지만 이미 지구로 돌아갈 가능성은 사라졌습니다.</p>${RW()}</div>`),
+note:'뒤돌아본 바깥 우주가 점점 작은 원으로 줄어든다. 지평선 안에서는 모든 미래가 중심을 향한다.'};
+
+SC.final={bg:[.7,.45,.15,.07,1,.15],next:'summary',
+html:()=>FV(`<p>처음에는 블랙홀의 중력이 얼마나 강한지 알아보려 했습니다. 그런데 중력이 강해도 무중력을 경험할 수 있고, 더 거대한 블랙홀에서 오히려 더 작은 조석력을 경험할 수 있다는 것을 발견했습니다.</p>
+<p>아무 위험도 느끼지 못하는 순간에 이미 돌아올 수 없는 경계를 넘을 수 있습니다. 그래서 인류는 직접 경험할 수 없는 세계를 수식과 관측으로 예측해 왔습니다.</p>
+<p class="quote">살아남을 수 있는 곳과<br>돌아올 수 있는 곳은 다르다.</p>`),
+note:'<b>~14:00</b> 마지막 멘트. 천천히.'};
+
+SC.summary={bg:[.82,.5,.12,.055,1,.35],next:'credits',
+html:()=>FV(`<h2>이번 관제에서 쓴 물리</h2>
+<div class="chips">${[['MISSION 01','중력 렌즈 · 아인슈타인 고리'],['MISSION 02','만유인력 · 구심력 · 케플러 제3법칙 · 오차 분석'],['MISSION 03','역학적 에너지 보존 · 탈출 속도 · 슈바르츠실트 반지름'],['MISSION 04','자유 낙하 · 겉보기 무게 · 등가 원리'],['MISSION 05','조석력 · 스파게티 효과 · 미분'],['MISSION 06','탈출 조건 · 속도 변화 · 상대성 이론으로의 확장']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('')}</div>
+<h3>오늘 관제팀의 선택</h3><ul class="sm">${S.log.length?S.log.map(x=>`<li>${x}</li>`).join(''):'<li>기록 없음</li>'}</ul>
+<h3>모형의 한계</h3><ul class="sm"><li>뉴턴역학과 순간 가속을 가정한 교육용 모형. 수 R<sub>s</sub> 이내는 일반 상대성 이론 계산이 필요하다.</li><li>최대 속력이 연료에 비례한다고 가정했다. 실제 로켓은 치올콥스키 로켓 방정식 <span class="en">Tsiolkovsky rocket equation</span>을 따른다.</li><li>블랙홀의 회전, 강착 원반, 복사는 고려하지 않았다.</li></ul>
+<h3>참고 자료</h3><ul class="sm"><li>NASA 고다드 우주비행센터, 초대질량 블랙홀 낙하·탈출 시뮬레이션 (2024)</li><li>유럽남방천문대(ESO), 궁수자리 A* 주위 별 S2의 궤도 관측</li><li>고등학교 물리학 교과서 (역학과 에너지)</li></ul>`,'wide'),
+note:'질의응답 때 띄워 두기 좋은 화면.'};
+
+SC.credits={bg:[.72,.5,.15,.07,1,.2],
+html:()=>FV(`<h2>HANSEO-01 연구진</h2>
+<table><tr><th>담당</th><th>핵심 탐구</th><th>산출물</th></tr>
+<tr><td>연구원 A</td><td>중력 렌즈, 케플러 법칙, 질량 추정</td><td>관측 자료 · 오차 분석</td></tr>
+<tr><td>연구원 B</td><td>탈출 속도, 에너지 보존, 사건의 지평선</td><td>공식 유도 · 고전역학의 한계</td></tr>
+<tr><td>연구원 C</td><td>자유 낙하, 조석력, 스파게티 효과</td><td>미분 유도 · 변인별 그래프</td></tr>
+<tr><td>연구원 D</td><td>궤도 운동, 탈출 및 생존 조건</td><td>시뮬레이션 · 탐사선 설계</td></tr></table>
+<div class="btns"><button type="button" class="go" data-home="1">처음부터 다시</button></div>`),
+note:'이름은 조원에 맞게 바꿔서 쓰기.'};
+
+/* ================= 진행 ================= */
+function choose(k){const sc=SC[cur];const btn=document.querySelector(`[data-ch="${k}"]`);if(!btn)return;
+ const sp=btn.querySelector('span').cloneNode(true);sp.querySelector('em')?.remove();const txt=sp.textContent;
+ H.push({id:cur,S:clone(S)});let nx;
+ if(sc.quiz){const ok=k===sc.quiz.ans;S.last={ok,k};if(ok)S.data++;else S.fuel=Math.max(0,S.fuel-5);
+  S.log.push(`미션 ${sc.m}: ${k}. ${txt} ${ok?'(정답)':'(오답)'}`);nx=sc.quiz.res}
+ else{nx=sc._fn(k);S.log.push(`미션 ${sc.m} 결정: ${k}. ${txt}`)}
+ cur=nx;show()}
+function go(id){H.push({id:cur,S:clone(S)});cur=id;show()}
+function back(){if(!H.length)return;const p=H.pop();cur=p.id;S=p.S;show()}
+function nextS(){const sc=SC[cur];if(sc.quiz||sc.ck){toast('선택지를 골라 주세요');return}if(sc.next)go(sc.next)}
+function home(){S=fresh();H=[];CK={};cur='title';show()}
+function rw(c){if(!CK[c])return;H.push({id:cur,S:clone(S)});S=clone(CK[c]);cur=c==='m4'?'m4d':'m6q';show()}
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1400)}
+let vTimer=null;
+function vote(){const el=$('#vt');if(!el)return;clearInterval(vTimer);let n=10;el.textContent=n;vTimer=setInterval(()=>{n--;el.textContent=n>0?n:'투표 끝';if(n<=0)clearInterval(vTimer)},1000)}
+
+function hud(sc){$('#hud').hidden=sc.hud===false;
+ $('#hMis').textContent=sc.m?`MISSION 0${sc.m}`:'HANSEO-01';
+ const on=Math.round(S.fuel/5);$('#hCells').innerHTML=Array.from({length:20},(_,i)=>`<i class="${i<on?'on':''}"></i>`).join('');
+ $('#hFuelT').textContent=S.fuel+'%';$('#hFuelBox').classList.toggle('low',S.fuel<75);
+ $('#hV').textContent=budget(S.fuel).toFixed(3)+'c';
+ $('#hR').textContent=`${S.r} Rs${S.fall?' ↓':''}`;$('#hD').textContent=S.data}
+
+function show(){const sc=SC[cur];clearInterval(vTimer);
+ if(sc.ck)CK[sc.ck]=clone(S);
+ VP=clone(sc.vp||{});T0=performance.now();
+ pending=null;const html=sc.html();sc._fn=pending;
+ const st=$('#stage');st.innerHTML=html;st.scrollTop=0;
+ st.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>choose(b.dataset.ch));
+ st.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+ st.querySelectorAll('[data-rw]').forEach(b=>{b.disabled=!CK[b.dataset.rw];b.onclick=()=>rw(b.dataset.rw)});
+ st.querySelectorAll('[data-home]').forEach(b=>b.onclick=home);
+ const vb=$('#vbtn');if(vb)vb.onclick=vote;
+ if(sc.video)addVideo(sc.video);
+ if(sc.init)sc.init();
+ hud(sc);setBg(sc.bg);
+ $('#nx').disabled=!!(sc.quiz||sc.ck||!sc.next);$('#bk').disabled=!H.length;
+ $('#prog').textContent=`${ORDER.indexOf(cur)+1} / ${ORDER.length}`;
+ $('#notes').innerHTML=sc.note||'<span class="sm">메모 없음</span>';
+ window.claude?.hot?.snapshot?.(()=>({S,cur,H,CK}))}
+
+/* 같은 폴더의 videos/ 안에 영상이 있으면 재생, 없으면 그림 애니메이션만 */
+function addVideo(name){const v=document.createElement('video');v.src='videos/'+name;v.playsInline=true;v.controls=false;
+ v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';
+ v.onerror=()=>v.remove();v.onended=()=>{v.style.transition='opacity 1s';v.style.opacity=0;setTimeout(()=>v.remove(),1000)};
+ v.onclick=()=>v.remove();const box=$('#vis');if(!box)return;box.prepend(v);v.play().catch(()=>{v.muted=true;v.play().catch(()=>v.remove())})}
+
+$('#nx').onclick=nextS;$('#bk').onclick=back;$('#bh').onclick=home;
+$('#bn').onclick=()=>{$('#notes').hidden=!$('#notes').hidden};
+const fs=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('전체화면을 쓸 수 없는 환경입니다'))}catch(e){toast('전체화면을 쓸 수 없는 환경입니다')}};
+$('#bf').onclick=fs;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
+ if(k==='ArrowRight'||k==='PageDown'||k===' '){e.preventDefault();nextS()}
+ else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();back()}
+ else if(k.length===1&&'123'.includes(k))choose('ABC'[+k-1]);
+ else if(/^[abc]$/i.test(k))choose(k.toUpperCase());
+ else if(k==='v'||k==='V')vote();
+ else if(k==='n'||k==='N')$('#notes').hidden=!$('#notes').hidden;
+ else if(k==='f'||k==='F')fs()});
+
+/* ================= 캔버스 ================= */
+const cv=$('#sky'),c=cv.getContext('2d');let W=0,Hh=0,stars=[];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BG={x:.7,y:.47,E:.17,sh:.08,disk:1,dim:0},BT={...BG};
+function setBg(b){if(!b)return;const n=innerWidth<1000;Object.assign(BT,{x:n&&b[2]>0?.5:b[0],y:n&&b[2]>0?.3:b[1],E:b[2]*(n?.7:1),sh:b[3]*(n?.7:1),disk:b[4],dim:b[5]});if(RM)Object.assign(BG,BT)}
+function resize(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;cv.width=W*d;cv.height=Hh*d;c.setTransform(d,0,0,d,0,0);
+ const n=Math.round(Math.min(700,W*Hh/2200));stars=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*Hh,s:Math.random()**3*1.7+.4,a:Math.random()*.7+.3,d:Math.random()*.8+.2,c:Math.random()<.15?'255,214,170':Math.random()<.2?'180,205,255':'240,236,250'}))}
+addEventListener('resize',resize);resize();
+
+const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
+function dot(x,y,r1,r2,ang,a,col){if(a<.02)return;c.fillStyle=`rgba(${col},${Math.min(1,a)})`;c.beginPath();if(Math.abs(r2-r1)<.3)c.arc(x,y,r1,0,7);else c.ellipse(x,y,r1,Math.min(r2,50),ang,0,7);c.fill()}
+/* 점질량 렌즈: 상 두 개 θ± = (β ± √(β²+4θE²))/2 */
+function lensed(sx,sy,s,a,col,lx,ly,E,sh){
+ if(E<1){dot(sx,sy,s,s,0,a,col);return}
+ let dx=sx-lx,dy=sy-ly,b=Math.hypot(dx,dy);if(b<.5){b=.5;dx=.5;dy=0}
+ const ux=dx/b,uy=dy/b,q=Math.sqrt(b*b+4*E*E),ang=Math.atan2(uy,ux);
+ for(const sg of[1,-1]){const th=(b+sg*q)/2,at=Math.abs(th);if(at<sh*1.03)continue;
+  const tg=Math.min(at/b,16),rd=Math.min(.5*(1+sg*b/q),3);
+  dot(lx+ux*th,ly+uy*th,s*Math.max(.6,Math.sqrt(rd)),s*Math.sqrt(tg),ang,a*Math.sqrt(tg*rd),col)}}
+/* 강착 원반이 있는 블랙홀 */
+function ring(x,y,r1,r2,k,t,a){c.save();c.translate(x,y);c.scale(1,k);
+ const g=c.createRadialGradient(0,0,r1,0,0,r2);g.addColorStop(0,`rgba(255,244,226,${a})`);g.addColorStop(.3,`rgba(255,194,122,${.85*a})`);g.addColorStop(1,'rgba(255,110,60,0)');
+ c.fillStyle=g;c.beginPath();c.arc(0,0,r2,0,7);c.arc(0,0,r1,7,0,true);c.fill();
+ const lg=c.createLinearGradient(-r2,0,r2,0);lg.addColorStop(0,`rgba(255,240,220,${.45*a})`);lg.addColorStop(.6,'rgba(255,240,220,0)');
+ c.globalCompositeOperation='lighter';c.fillStyle=lg;c.beginPath();c.arc(0,0,r2,0,7);c.arc(0,0,r1,7,0,true);c.fill();
+ c.setLineDash([r2*.04,r2*.11]);c.lineWidth=Math.max(1,r2*.012)/k;
+ for(const [f,sp] of [[1.12,1],[1.5,.7],[2.0,.5]]){c.lineDashOffset=-t*r2*.25*sp;c.strokeStyle=`rgba(255,236,210,${.28*a})`;c.beginPath();c.arc(0,0,r1*f,0,7);c.stroke()}
+ c.restore()}
+function hole(x,y,sh,t,disk=1){if(sh<1)return;
+ const r1=sh*1.5,r2=sh*3.8,k=.2;
+ if(disk>.01){c.save();c.beginPath();c.rect(x-r2-2,y-r2,2*r2+4,r2);c.clip();ring(x,y,r1,r2,k,t,disk);c.restore()}
+ const gl=c.createRadialGradient(x,y,sh,x,y,sh*2.2);gl.addColorStop(0,`rgba(255,170,100,${.35})`);gl.addColorStop(1,'rgba(255,170,100,0)');c.fillStyle=gl;c.beginPath();c.arc(x,y,sh*2.2,0,7);c.fill();
+ c.fillStyle='#000';c.beginPath();c.arc(x,y,sh,0,7);c.fill();
+ if(disk>.01){c.save();const g=c.createRadialGradient(x,y,sh*1.02,x,y,sh*1.6);g.addColorStop(0,`rgba(255,240,220,${.95*disk})`);g.addColorStop(.35,`rgba(255,190,120,${.6*disk})`);g.addColorStop(1,'rgba(255,140,80,0)');
+  c.fillStyle=g;c.beginPath();c.arc(x,y,sh*1.6,Math.PI*1.02,Math.PI*1.98);c.arc(x,y,sh*1.02,Math.PI*1.98,Math.PI*1.02,true);c.fill();
+  c.globalAlpha=.45;c.beginPath();c.arc(x,y,sh*1.3,Math.PI*.05,Math.PI*.95);c.arc(x,y,sh*1.02,Math.PI*.95,Math.PI*.05,true);c.fill();c.restore()}
+ c.strokeStyle='rgba(255,246,232,.85)';c.lineWidth=Math.max(1,sh*.025);c.beginPath();c.arc(x,y,sh*1.03,0,7);c.stroke();
+ if(disk>.01){c.save();c.beginPath();c.rect(x-r2-2,y,2*r2+4,r2);c.clip();ring(x,y,r1,r2,k,t,disk);c.restore()}}
+
+/* 그림 도구 */
+function txt(s,x,y,o={}){c.font=`${o.w||400} ${o.s||14}px ${o.f||"'IBM Plex Sans KR',sans-serif"}`;c.fillStyle=o.c||'#ece7f5';c.textAlign=o.a||'left';c.textBaseline=o.b||'middle';c.fillText(s,x,y)}
+function arrow(x1,y1,x2,y2,col,w=2){const a=Math.atan2(y2-y1,x2-x1),h=Math.max(7,w*3.5);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2-Math.cos(a)*h*.6,y2-Math.sin(a)*h*.6);c.stroke();c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));c.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));c.fill()}
+function astro(x,y,h,st=1,rot=0,al=1){const u=h/10.7;c.save();c.translate(x,y);c.rotate(rot);c.scale(1/Math.sqrt(st),st);c.globalAlpha*=al;
+ c.fillStyle='#cfc8e0';rr(-1.7*u,1*u,1.35*u,4.2*u,.6*u);c.fill();rr(.35*u,1*u,1.35*u,4.2*u,.6*u);c.fill();
+ c.fillStyle='#9d94bb';rr(-2.8*u,-2.4*u,.8*u,3.2*u,.3*u);c.fill();
+ c.fillStyle='#ece7f5';rr(-2.2*u,-2.6*u,4.4*u,4.3*u,1.2*u);c.fill();
+ c.fillStyle='#cfc8e0';rr(-3.3*u,-2.3*u,1.15*u,3.5*u,.55*u);c.fill();rr(2.15*u,-2.3*u,1.15*u,3.5*u,.55*u);c.fill();
+ c.fillStyle='#ece7f5';c.beginPath();c.arc(0,-4*u,1.75*u,0,7);c.fill();
+ c.fillStyle='#ffc27a';c.beginPath();c.ellipse(.35*u,-4*u,1.15*u,.8*u,0,0,7);c.fill();
+ c.fillStyle='rgba(255,255,255,.6)';c.beginPath();c.ellipse(.75*u,-4.3*u,.35*u,.2*u,-.4,0,7);c.fill();c.restore()}
+/* 탐사선: 기수 방향 = +x */
+function ship(x,y,L,rot,flame,t=0){c.save();c.translate(x,y);c.rotate(rot);const h=L*.24;
+ if(flame>0){const fl=L*(.35+.12*Math.sin(t*30))*flame;const g=c.createLinearGradient(-L*.5,0,-L*.5-fl,0);g.addColorStop(0,'rgba(255,250,235,.95)');g.addColorStop(.3,'rgba(255,194,122,.8)');g.addColorStop(1,'rgba(255,110,60,0)');c.fillStyle=g;c.beginPath();c.moveTo(-L*.46,-h*.32);c.quadraticCurveTo(-L*.5-fl*.6,0,-L*.46,h*.32);c.lineTo(-L*.5-fl,0);c.closePath();c.fill()}
+ c.fillStyle='#6e6690';c.beginPath();c.moveTo(-L*.5,-h*.38);c.lineTo(-L*.4,-h*.28);c.lineTo(-L*.4,h*.28);c.lineTo(-L*.5,h*.38);c.fill();
+ c.fillStyle='#d9d3e8';rr(-L*.42,-h*.5,L*.68,h,h*.35);c.fill();
+ c.fillStyle='#ece7f5';c.beginPath();c.moveTo(L*.24,-h*.5);c.quadraticCurveTo(L*.5,-h*.2,L*.52,0);c.quadraticCurveTo(L*.5,h*.2,L*.24,h*.5);c.fill();
+ c.fillStyle='#9d94bb';c.beginPath();c.moveTo(-L*.36,-h*.5);c.lineTo(-L*.46,-h*1.05);c.lineTo(-L*.2,-h*.5);c.fill();c.beginPath();c.moveTo(-L*.36,h*.5);c.lineTo(-L*.46,h*1.05);c.lineTo(-L*.2,h*.5);c.fill();
+ c.fillStyle='#7fb4ff';c.beginPath();c.arc(L*.27,-h*.05,h*.2,0,7);c.fill();
+ c.fillStyle='#ffc27a';c.fillRect(-L*.1,-h*.5,L*.04,h);c.restore()}
+function vis(){const e=$('#vis');if(!e)return null;const r=e.getBoundingClientRect();if(r.width<10||r.height<10)return null;return {x:r.left,y:r.top,w:r.width,h:r.height}}
+const ease=p=>p<.5?2*p*p:1-(-2*p+2)**2/2;
+
+/* ================= 장면별 그림 ================= */
+const V={};
+
+V.cockpit=(R,t)=>{const p=.5+.5*Math.sin(t*5);
+ c.fillStyle='#0d0b1c';c.beginPath();c.rect(0,0,W,Hh);
+ c.moveTo(W*.1,Hh*.1);c.lineTo(W*.9,Hh*.1);c.lineTo(W*.97,Hh*.74);c.lineTo(W*.03,Hh*.74);c.closePath();c.fill('evenodd');
+ c.fillStyle='#14112a';c.fillRect(W*.497,Hh*.1,W*.006,Hh*.64);
+ c.strokeStyle='#2a2448';c.lineWidth=3;c.beginPath();c.moveTo(W*.1,Hh*.1);c.lineTo(W*.9,Hh*.1);c.lineTo(W*.97,Hh*.74);c.lineTo(W*.03,Hh*.74);c.closePath();c.stroke();
+ const y0=Hh*.78;for(let i=0;i<46;i++){const x=W*.05+i*(W*.9/45),on=Math.sin(i*12.9+t*(2+i%5))>.2;c.fillStyle=on?(i%7===0?'#ff4d5e':i%3===0?'#7fb4ff':'#ffc27a'):'#2a2448';c.beginPath();c.arc(x,y0+(i%2)*14,3,0,7);c.fill()}
+ for(let j=0;j<3;j++){const sx=W*(.18+j*.25),sw=W*.18;c.fillStyle='#090716';c.fillRect(sx,Hh*.83,sw,Hh*.08);c.strokeStyle='#2a2448';c.strokeRect(sx,Hh*.83,sw,Hh*.08);
+  for(let k=0;k<5;k++){const v=.5+.5*Math.sin(t*3+k+j*2);c.fillStyle=j===1?'#ff4d5e':'#7fb4ff';c.fillRect(sx+8+k*(sw-16)/5,Hh*.83+Hh*.07*(1-v),(sw-16)/5-4,Hh*.07*v)}}
+ const g=c.createRadialGradient(W/2,Hh/2,Math.min(W,Hh)*.3,W/2,Hh/2,Math.max(W,Hh)*.75);g.addColorStop(0,'rgba(255,40,60,0)');g.addColorStop(1,`rgba(255,40,60,${.32*p})`);c.fillStyle=g;c.fillRect(0,0,W,Hh)};
+
+V.shipDia=(R,t)=>{const cx=R.x+R.w*.5,cy=R.y+R.h*.5,L=Math.min(R.w*.62,R.h*1.4);
+ ship(cx,cy,L,0,.5,t);
+ const tx=cx-L*.36,tw=L*.26,th=L*.24*.62,ty=cy-th/2;
+ c.fillStyle='#07060f';rr(tx,ty,tw,th,6);c.fill();c.fillStyle='#ffc27a';rr(tx,ty+th*(1-S.fuel/100),tw,th*S.fuel/100,6);c.fill();
+ c.strokeStyle='#ece7f5';c.lineWidth=2;rr(tx,ty,tw,th,6);c.stroke();
+ txt('연료 '+S.fuel+'%',tx+tw/2,ty+th/2,{a:'center',w:700,s:Math.max(12,L*.03),c:'#1a0f00'});
+ const s=Math.max(13,R.w*.018);
+ c.strokeStyle='#8a83a8';c.lineWidth=1;c.beginPath();c.moveTo(tx+tw/2,ty);c.lineTo(tx+tw/2,cy-L*.3);c.stroke();
+ txt('연료 = 낼 수 있는 최대 속력 '+budget(S.fuel).toFixed(3)+'c',tx+tw/2,cy-L*.32,{a:'center',s,c:'#ffc27a'});
+ c.beginPath();c.moveTo(cx+L*.27,cy);c.lineTo(cx+L*.27,cy+L*.28);c.stroke();txt('관측 데이터 '+S.data,cx+L*.27,cy+L*.3,{a:'center',s,c:'#7fb4ff'});
+ c.beginPath();c.moveTo(cx-L*.62,cy);c.lineTo(cx-L*.62,cy+L*.2);c.stroke();txt('엔진',cx-L*.62,cy+L*.22,{a:'center',s,c:'#8a83a8'})};
+
+V.scope=(R,t)=>{const cx=R.x+R.w*.62,cy=R.y+R.h*.52,rad=Math.min(R.w*.36,R.h*.46);if(rad<20)return;
+ c.save();c.beginPath();c.arc(cx,cy,rad,0,7);c.clip();c.fillStyle='#04030a';c.fillRect(cx-rad,cy-rad,2*rad,2*rad);
+ const E=rad*.27;
+ for(let i=0;i<140;i++){const sx=cx+((i*97.3)%1*2-1)*rad+(Math.sin(i)*rad*.9),sy=cy+(Math.cos(i*1.7)*rad*.9);lensed(sx,sy,(i%5)*.3+.6,.7,'235,230,250',cx,cy,E,0)}
+ const sx=cx+rad*.85*Math.sin(t*.32-.7),sy=cy+rad*.05;c.globalCompositeOperation='lighter';lensed(sx,sy,9,.25,'150,200,255',cx,cy,E,0);lensed(sx,sy,4.2,1,'215,235,255',cx,cy,E,0);c.globalCompositeOperation='source-over';
+ const g=c.createRadialGradient(cx,cy,rad*.7,cx,cy,rad);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.8)');c.fillStyle=g;c.fillRect(cx-rad,cy-rad,2*rad,2*rad);c.restore();
+ c.strokeStyle='rgba(127,180,255,.45)';c.lineWidth=1;c.beginPath();c.moveTo(cx-rad,cy);c.lineTo(cx+rad,cy);c.moveTo(cx,cy-rad);c.lineTo(cx,cy+rad);c.stroke();
+ for(const f of[.33,.66]){c.beginPath();c.arc(cx,cy,rad*f,0,7);c.stroke()}
+ for(let a=0;a<72;a++){const an=a/72*Math.PI*2,l=a%6===0?12:5;c.beginPath();c.moveTo(cx+Math.cos(an)*rad,cy+Math.sin(an)*rad);c.lineTo(cx+Math.cos(an)*(rad-l),cy+Math.sin(an)*(rad-l));c.stroke()}
+ c.strokeStyle='#2a2448';c.lineWidth=Math.max(10,rad*.08);c.beginPath();c.arc(cx,cy,rad+c.lineWidth/2,0,7);c.stroke();
+ txt('관측 화면 · 배율 ×4000',cx,cy+rad+Math.max(10,rad*.08)+16,{a:'center',s:13,c:'#8a83a8'})};
+
+V.lensSide=(R,t)=>{const off=VP.off??.55,x0=R.x+R.w*.08,cx=R.x+R.w*.48,x1=R.x+R.w*.9,cy=R.y+R.h*.56,Ep=R.h*.1,sg=R.h*.2;
+ c.strokeStyle='rgba(127,180,255,.16)';c.lineWidth=1;
+ for(let k=-6;k<=6;k++){const d=k*R.h*.07;c.beginPath();for(let x=R.x;x<=R.x+R.w;x+=8){const f=Math.exp(-((x-cx)**2)/(2*sg*sg))*Math.exp(-(d*d)/(2*sg*sg*3));const y=cy+d*(1-.55*f);x===R.x?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}
+ for(let k=-10;k<=10;k++){const d=k*R.w*.05;c.beginPath();for(let y=R.y+R.h*.1;y<=R.y+R.h;y+=8){const f=Math.exp(-((y-cy)**2)/(2*sg*sg))*Math.exp(-(d*d)/(2*sg*sg*3));const x=cx+d*(1-.55*f);y===R.y+R.h*.1?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}
+ const g=c.createRadialGradient(cx,cy,0,cx,cy,R.h*.09);g.addColorStop(0,'#000');g.addColorStop(.6,'#0a0818');g.addColorStop(1,'rgba(127,180,255,0)');c.fillStyle=g;c.beginPath();c.arc(cx,cy,R.h*.09,0,7);c.fill();
+ const sy=cy+off*R.h*.28,beta=off*1.6,q=Math.sqrt(beta*beta+4),th=[(beta+q)/2,(beta-q)/2];
+ const s=Math.max(12,R.w*.016);
+ th.forEach((tq,i)=>{const pass=cy+tq*Ep,ctrlY=2*pass-(sy+cy)/2;
+  c.strokeStyle=i?'rgba(127,180,255,.55)':'rgba(255,194,122,.65)';c.lineWidth=2;c.beginPath();c.moveTo(x0,sy);c.quadraticCurveTo(cx,ctrlY,x1,cy);c.stroke();
+  for(let k=0;k<3;k++){const u=((t*.28)+k/3)%1,px=(1-u)**2*x0+2*(1-u)*u*cx+u*u*x1,py=(1-u)**2*sy+2*(1-u)*u*ctrlY+u*u*cy;c.fillStyle='#fff0d9';c.beginPath();c.arc(px,py,3,0,7);c.fill()}
+  const dx=x1-cx,dy=cy-ctrlY,ay=Math.max(R.y+12,Math.min(R.y+R.h-12,cy-dy/dx*(x1-x0)));
+  c.setLineDash([5,6]);c.strokeStyle='rgba(236,231,245,.35)';c.lineWidth=1;c.beginPath();c.moveTo(x1,cy);c.lineTo(x0,ay);c.stroke();c.setLineDash([]);
+  if(Math.abs(ay-sy)>8){c.fillStyle='rgba(200,225,255,.55)';c.beginPath();c.arc(x0,ay,5,0,7);c.fill();txt('보이는 상',x0+10,ay,{s:s*.9,c:'#8a83a8'})}});
+ c.fillStyle='#fff6e0';c.beginPath();c.arc(x0,sy,7,0,7);c.fill();txt('실제 별',x0+12,sy+16,{s,c:'#fff0d9'});
+ txt('보이지 않는 질량',cx,cy+R.h*.12,{a:'center',s,c:'#8a83a8'});
+ ship(x1+R.w*.03,cy,R.w*.07,Math.PI,0);txt('HANSEO-01',x1,cy+R.h*.07,{a:'center',s:s*.9,c:'#8a83a8'});
+ const ix=R.x+R.w*.86,iy=R.y+R.h*.17,ir=Math.min(R.h*.14,R.w*.12);
+ c.save();c.beginPath();c.arc(ix,iy,ir,0,7);c.clip();c.fillStyle='#04030a';c.fillRect(ix-ir,iy-ir,2*ir,2*ir);c.globalCompositeOperation='lighter';lensed(ix,iy+off*ir*.9,7,.3,'150,200,255',ix,iy,ir*.42,0);lensed(ix,iy+off*ir*.9,3.4,1,'215,235,255',ix,iy,ir*.42,0);c.globalCompositeOperation='source-over';c.restore();
+ c.strokeStyle='#ffc27a';c.lineWidth=2;c.beginPath();c.arc(ix,iy,ir,0,7);c.stroke();txt('탐사선에서 보이는 모습',ix,iy+ir+14,{a:'center',s:s*.85,c:'#ffc27a'})};
+
+V.orbit=(R,t)=>{const A=VP.a||1000,T=VP.T||16,e=.88,rot=-.45,Tv=10*(T/16);
+ const ap=Math.min(R.w*.44,R.h*.7)*(A/1000),bp=ap*Math.sqrt(1-e*e),qx=R.x+R.w*(VP.rev?.5:.62),qy=R.y+R.h*.55,cx=qx+ap*e*Math.cos(rot),cy=qy+ap*e*Math.sin(rot);
+ const pos=tt=>{const M=2*Math.PI*((tt/Tv)%1);let E=M;for(let i=0;i<8;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+  const ox=ap*(Math.cos(E)-e),oy=bp*Math.sin(E);return [cx+ox*Math.cos(rot)-oy*Math.sin(rot),cy+ox*Math.sin(rot)+oy*Math.cos(rot),E]};
+ [[.6,.5,2.3,.7],[.45,.7,-1,.4],[.7,.3,.9,1.6]].forEach(([af,ef,ro,ph])=>{const a2=ap*af,b2=a2*Math.sqrt(1-ef*ef);c.strokeStyle='rgba(138,131,168,.18)';c.lineWidth=1;c.beginPath();c.ellipse(cx-a2*ef*Math.cos(ro),cy-a2*ef*Math.sin(ro),a2,b2,ro,0,7);c.stroke();
+  const M=t*.4*ph;const px=cx-a2*ef*Math.cos(ro)+a2*Math.cos(M)*Math.cos(ro)-b2*Math.sin(M)*Math.sin(ro),py=cy-a2*ef*Math.sin(ro)+a2*Math.cos(M)*Math.sin(ro)+b2*Math.sin(M)*Math.cos(ro);c.fillStyle='rgba(200,210,255,.5)';c.beginPath();c.arc(px,py,2,0,7);c.fill()});
+ c.setLineDash([4,6]);c.strokeStyle='rgba(255,194,122,.5)';c.lineWidth=1.2;c.beginPath();c.ellipse(cx-ap*e*Math.cos(rot),cy-ap*e*Math.sin(rot),ap,bp,rot,0,7);c.stroke();c.setLineDash([]);
+ for(let k=40;k>0;k--){const [px,py]=pos(t-k*.025);c.fillStyle=`rgba(255,240,217,${.5*(1-k/40)})`;c.beginPath();c.arc(px,py,2.5,0,7);c.fill()}
+ const [sx,sy,E]=pos(t);const gl=c.createRadialGradient(sx,sy,0,sx,sy,16);gl.addColorStop(0,'rgba(255,250,240,1)');gl.addColorStop(1,'rgba(255,240,217,0)');c.fillStyle=gl;c.beginPath();c.arc(sx,sy,16,0,7);c.fill();
+ const s=Math.max(12,R.w*.016);txt('S2',sx+14,sy-12,{s:s*1.1,w:700,c:'#fff0d9'});
+ const near=Math.cos(E)>.93;if(near)txt('가장 빠름 · 광속의 약 2.5%',sx+14,sy+10,{s,c:'#ffc27a'});
+ if(VP.rev){hole(cx,cy,Math.max(4,ap*.025),t,.8);txt('궁수자리 A*',cx,cy+Math.max(18,ap*.07),{a:'center',s,c:'#8a83a8'});
+  const p1=[cx+ap*(1-e)*Math.cos(rot),cy+ap*(1-e)*Math.sin(rot)],p2=[cx-ap*(1+e)*Math.cos(rot),cy-ap*(1+e)*Math.sin(rot)];
+  c.strokeStyle='#7fb4ff';c.lineWidth=1.5;c.beginPath();c.moveTo(...p1);c.lineTo(...p2);c.stroke();const mx=(p1[0]+p2[0])/2,my=(p1[1]+p2[1])/2;
+  txt('2a = '+(2*A).toLocaleString()+' AU',mx,my-14,{a:'center',s,c:'#7fb4ff'})}
+ else{const pp=.6+.4*Math.sin(t*3);txt('?',cx,cy,{a:'center',s:s*2.4,c:`rgba(255,194,122,${pp})`,f:"'Orbit',sans-serif"})}
+ const yr=((t/Tv)%1)*T;txt(`관측 ${yr.toFixed(1)}년째 / 주기 ${T.toFixed(1)}년`,R.x+R.w-18,R.y+R.h-20,{a:'right',s,c:'#ece7f5',f:"'Orbit',sans-serif"})};
+
+V.compress=(R,t)=>{const cx=R.x+R.w*.62,cy=R.y+R.h*.46,R0=Math.min(R.w*.25,R.h*.34),cyc=8,p=(t%cyc)/cyc;
+ const k=p<.75?Math.pow(.006,ease(p/.75)):.006,r=Math.max(2.5,R0*k);
+ const ag=c.createRadialGradient(cx,cy,r*.9,cx,cy,r*1.25);ag.addColorStop(0,'rgba(127,180,255,.45)');ag.addColorStop(1,'rgba(127,180,255,0)');c.fillStyle=ag;c.beginPath();c.arc(cx,cy,r*1.25,0,7);c.fill();
+ const og=c.createRadialGradient(cx-r*.35,cy-r*.35,r*.1,cx,cy,r);og.addColorStop(0,'#5aa0e8');og.addColorStop(1,'#123a74');c.fillStyle=og;c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
+ if(r>8){c.save();c.beginPath();c.arc(cx,cy,r,0,7);c.clip();c.fillStyle='#4f8a52';
+  [[-.3,-.2,.35,.22,.4],[.25,.15,.28,.4,-.3],[-.1,.45,.3,.15,.2],[.4,-.45,.2,.15,.6]].forEach(([dx,dy,a,b,ro])=>{c.beginPath();c.ellipse(cx+dx*r,cy+dy*r,a*r,b*r,ro+t*.05,0,7);c.fill()});
+  const sh=c.createRadialGradient(cx-r*.4,cy-r*.4,r*.2,cx,cy,r*1.05);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.6)');c.fillStyle=sh;c.fillRect(cx-r,cy-r,2*r,2*r);c.restore()}
+ if(p>.75){const pp=.5+.5*Math.sin(t*6);txt('?',cx,cy-30,{a:'center',s:40,c:`rgba(255,194,122,${pp})`,f:"'Orbit',sans-serif"})}
+ const d=12742*k;txt('지름 '+(d>=10?Math.round(d).toLocaleString()+' km':d.toFixed(1)+' km')+(p>.75?' → ?':''),cx,cy+R0+34,{a:'center',s:Math.max(14,R.w*.02),c:'#ece7f5',f:"'Orbit',sans-serif"});
+ for(let i=0;i<28;i++){const an=i/28*Math.PI*2+t*.2,d1=R0*1.6,d2=r*1.4+(R0*1.6-r*1.4)*(1-((t*.5+i*.13)%1));c.strokeStyle='rgba(127,180,255,.25)';c.lineWidth=1;c.beginPath();c.moveTo(cx+Math.cos(an)*d1,cy+Math.sin(an)*d1);c.lineTo(cx+Math.cos(an)*d2,cy+Math.sin(an)*d2);c.stroke()}};
+
+V.escape=(R,t)=>{const bx=R.x+R.w*.1,by=R.y+R.h*.55,sh=Math.max(10,R.h*.07);hole(bx,by,sh,t,.7);
+ const x0=bx+sh*1.3,x1=R.x+R.w*.95,X=r=>x0+(x1-x0)*Math.log10(r)/Math.log10(150);
+ c.strokeStyle='rgba(236,231,245,.3)';c.lineWidth=1;c.beginPath();c.moveTo(x0,by);c.lineTo(x1,by);c.stroke();
+ const s=Math.max(12,R.w*.015);
+ [1,2,4,9,25,100].forEach(r=>{const x=X(r);c.beginPath();c.moveTo(x,by-6);c.lineTo(x,by+6);c.stroke();txt(r===1?'Rs':r+'Rs',x,by+20,{a:'center',s,c:r===1?'#ffc27a':'#8a83a8'})});
+ const p=(t%9)/9,r=Math.pow(150,1-Math.min(1,p*1.1)),x=X(r),ve=Math.min(1,1/Math.sqrt(r));
+ ship(x,by-R.h*.06,R.w*.06,Math.PI,0);
+ const gx=x,gy=by-R.h*.3,gr=Math.min(R.h*.17,R.w*.12);
+ c.lineWidth=gr*.14;c.strokeStyle='#1f1a3a';c.beginPath();c.arc(gx,gy,gr,Math.PI,0);c.stroke();
+ c.strokeStyle=ve>=.999?'#ff4d5e':'#ffc27a';c.beginPath();c.arc(gx,gy,gr,Math.PI,Math.PI+Math.PI*ve);c.stroke();
+ const na=Math.PI+Math.PI*ve;c.strokeStyle='#ece7f5';c.lineWidth=2;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx+Math.cos(na)*gr*.85,gy+Math.sin(na)*gr*.85);c.stroke();
+ txt('탈출 속도',gx,gy-gr*.35,{a:'center',s:s*.9,c:'#8a83a8'});txt('광속의 '+(ve*100).toFixed(ve>.995?0:1)+'%',gx,gy+gr*.02-4,{a:'center',s:s*1.4,c:'#fff0d9',f:"'Orbit',sans-serif",b:'bottom'});
+ if(ve>.995){const pp=.5+.5*Math.sin(t*10);c.strokeStyle=`rgba(255,77,94,${pp})`;c.lineWidth=3;c.beginPath();c.arc(bx,by,sh*1.12,0,7);c.stroke();txt('빛도 못 나온다',bx,by-sh*2.2,{a:'center',s:s*1.2,c:'#ff4d5e'})}};
+
+function cabin(x,y,w,h,kind,t,mode){const cw=Math.min(w*.62,h*.55),ch=cw*.95,ox=x+w/2-cw/2,oy=y+h*.4-ch/2;
+ const s=Math.max(12,w*.03);
+ hole(x+w/2,y+h+w*.55,w*.45,t,.5);
+ const fall=kind==='B';const vy=fall?((t*60)%40):0;
+ if(fall){c.strokeStyle='rgba(236,231,245,.25)';c.lineWidth=1.5;for(let i=0;i<10;i++){const lx=x+w*(.08+i*.09),ly=y+((i*53+t*h*.6)%h);c.beginPath();c.moveTo(lx,ly);c.lineTo(lx,ly-h*.08);c.stroke()}}
+ if(!fall){const fl=ch*(.4+.1*Math.sin(t*28));const g=c.createLinearGradient(0,oy+ch,0,oy+ch+fl);g.addColorStop(0,'rgba(255,250,235,.95)');g.addColorStop(.4,'rgba(255,194,122,.75)');g.addColorStop(1,'rgba(255,110,60,0)');c.fillStyle=g;c.beginPath();c.moveTo(ox+cw*.3,oy+ch);c.lineTo(ox+cw*.5,oy+ch+fl);c.lineTo(ox+cw*.7,oy+ch);c.fill()}
+ c.fillStyle='#d9d3e8';rr(ox-6,oy-6,cw+12,ch+12,cw*.16);c.fill();
+ c.fillStyle='#0c0a1e';rr(ox,oy,cw,ch,cw*.13);c.fill();
+ c.fillStyle='#6e6690';c.fillRect(ox+cw*.1,oy+ch*.88,cw*.8,ch*.04);
+ if(mode==='q'){txt('?',ox+cw/2,oy+ch/2,{a:'center',s:cw*.35,c:'#ffc27a',f:"'Orbit',sans-serif"})}
+ else if(fall){astro(ox+cw*.5+Math.sin(t*.9)*cw*.08,oy+ch*.45+Math.cos(t*1.1)*ch*.06,ch*.48,1,Math.sin(t*.6)*.8);
+  c.fillStyle='#ffc27a';c.save();c.translate(ox+cw*.78,oy+ch*.3+Math.sin(t*1.4)*ch*.05);c.rotate(t);c.fillRect(-6,-8,12,16);c.restore()}
+ else{astro(ox+cw*.5,oy+ch*.88-ch*.42*.5*.86,ch*.42,.86,0);c.fillStyle='#ffc27a';c.fillRect(ox+cw*.78,oy+ch*.88-14,12,14);
+  arrow(ox+cw*.5,oy+ch*.15,ox+cw*.5,oy+ch*.32,'#ff4d5e',3)}
+ const lab=kind==='A'?'A  엔진으로 버티기':'B  엔진 끄고 자유 낙하';txt(lab,x+w/2,y+18,{a:'center',s:s*1.15,c:'#ffc27a',f:"'Orbit',sans-serif"});
+ if(mode!=='q'){const val=kind==='A'?'95 m/s²':'0 m/s²',sub=kind==='A'?'지구 중력의 약 10배':'무중력';
+  txt('가속도계',ox+cw+18,oy+ch*.3,{s:s*.85,c:'#8a83a8'});txt(val,ox+cw+18,oy+ch*.3+s*1.4,{s:s*1.5,c:kind==='A'?'#ff4d5e':'#7fb4ff',f:"'Orbit',sans-serif"});txt(sub,ox+cw+18,oy+ch*.3+s*2.9,{s:s*.85,c:'#ece7f5'})}
+ if(mode==='d'){const cost=kind==='A'?'연료 −15%':'150 Rs까지 낙하';txt(cost,x+w/2,oy+ch+h*.2,{a:'center',s:s*1.1,c:'#ece7f5'})}}
+V.split=(R,t)=>{const m=VP.mode;if(m==='o'){cabin(R.x+R.w*.15,R.y,R.w*.7,R.h,S.m4||'A',t,'r');return}
+ const qd=m==='q'||m==='d',x0=qd&&R.w>1100?R.x+R.w*.38:R.x,y0=qd&&R.w<=1100?R.y+R.h*.25:R.y,w=(R.x+R.w-x0)/2,hh=R.y+R.h-y0;
+ cabin(x0,y0,w,hh,'A',t,m);cabin(x0+w,y0,w,hh,'B',t,m);
+ c.strokeStyle='rgba(255,194,122,.2)';c.beginPath();c.moveTo(x0+w,y0+hh*.08);c.lineTo(x0+w,y0+hh*.95);c.stroke()};
+
+V.twoBH=(R,t)=>{const s=Math.max(13,R.w*.016),y=R.y+R.h*.62;
+ const lx=R.x+R.w*.3,rx=R.x+R.w*.74,bigR=Math.min(R.w*.17,R.h*.2);
+ hole(lx,y,Math.max(5,bigR*.08),t,.9);hole(rx,y+bigR*.4,bigR,t,.9);
+ [[lx,y-R.h*.28,'태양 질량의 10배'],[rx,y+bigR*.4-bigR*1.4-R.h*.12,'태양 질량의 400만 배']].forEach(([x,yy,lb],i)=>{const by=yy+Math.sin(t*1.5+i)*6;astro(x,by,Math.min(R.h*.14,60),1,0);
+  c.setLineDash([4,6]);c.strokeStyle='rgba(236,231,245,.35)';c.beginPath();c.moveTo(x,by+R.h*.05);c.lineTo(x,i?y+bigR*.4-bigR*1.1:y-14);c.stroke();c.setLineDash([]);
+  txt('?',x+Math.min(R.h*.1,44),by-10,{s:s*2,c:'#ffc27a',f:"'Orbit',sans-serif"});
+  txt(lb,x,R.y+R.h*.95,{a:'center',s:s*1.1,c:'#ece7f5',f:"'Orbit',sans-serif"})});
+ txt('크기 비율은 실제와 다름',R.x+R.w-14,R.y+16,{a:'right',s:s*.8,c:'#8a83a8'})};
+
+V.tidal=(R,t)=>{const cx=R.x+R.w*.5,by=R.y+R.h*1.0,sh=Math.min(R.w*.28,R.h*.3);hole(cx,by+sh*.6,sh,t,.7);
+ const p=(Math.sin(t*.8)+1)/2,st=1+.55*p,ay=R.y+R.h*.4,ah=R.h*.3,s=Math.max(12,R.w*.016);
+ for(let i=0;i<24;i++){const an=i/24*Math.PI*2,rad=ah*.75;c.fillStyle='rgba(127,180,255,.8)';c.beginPath();c.arc(cx+Math.cos(an)*rad/Math.sqrt(st),ay+Math.sin(an)*rad*st,3,0,7);c.fill()}
+ astro(cx,ay,ah,st,0);
+ const lx=cx-R.w*.26;txt('블랙홀이 당기는 힘',lx,R.y+R.h*.08,{a:'center',s,c:'#8a83a8'});
+ arrow(lx,ay-ah*.45,lx,ay-ah*.45+R.h*.06,'#ffc27a',3);txt('머리',lx-14,ay-ah*.45,{a:'right',s});
+ arrow(lx,ay+ah*.45,lx,ay+ah*.45+R.h*.14,'#ffc27a',3);txt('발',lx-14,ay+ah*.45,{a:'right',s});
+ const rx=cx+R.w*.26;txt('몸에서 느끼는 차이',rx,R.y+R.h*.08,{a:'center',s,c:'#8a83a8'});
+ arrow(rx,ay-ah*.3,rx,ay-ah*.3-R.h*.08,'#ff4d5e',3);arrow(rx,ay+ah*.3,rx,ay+ah*.3+R.h*.08,'#ff4d5e',3);
+ arrow(rx-R.w*.07,ay,rx-R.w*.025,ay,'#7fb4ff',2.5);arrow(rx+R.w*.07,ay,rx+R.w*.025,ay,'#7fb4ff',2.5);
+ txt('늘어남',rx+12,ay-ah*.3-R.h*.06,{s,c:'#ff4d5e'});txt('눌림',rx,ay+R.h*.05,{a:'center',s,c:'#7fb4ff'})};
+
+V.fall2=(R,t)=>{const w=R.w/2,s=Math.max(12,R.w*.016),cyc=6.5,p=(t%cyc)/cyc;
+ [0,1].forEach(i=>{const x=R.x+w*i+w/2,top=R.y+R.h*.1,big=i===1;
+  const hr=big?w*.42:Math.max(4,w*.025),hy=big?R.y+R.h*.93+hr*.55:R.y+R.h*.82;hole(x,hy,hr,t,.85);
+  const horizonY=hy-hr,yEnd=big?horizonY+R.h*.05:horizonY-4,fp=ease(Math.min(1,p/.85)),y=top+(yEnd-top)*fp;
+  let st=1;if(!big)st=1+14*Math.pow(fp,5);
+  const ah=Math.min(R.h*.13,56);
+  if(st<5)astro(x,y,ah,st,0,big&&y>horizonY?Math.max(0,1-(y-horizonY)/(R.h*.05)):1);
+  else{c.strokeStyle='#ece7f5';c.lineWidth=Math.max(1,6/Math.sqrt(st));c.beginPath();c.moveTo(x,y-ah*st*.45);c.lineTo(x,y+ah*st*.3);c.stroke()}
+  if(big){c.setLineDash([6,6]);c.strokeStyle='rgba(255,194,122,.6)';c.beginPath();c.moveTo(R.x+w+10,horizonY);c.lineTo(R.x+2*w-10,horizonY);c.stroke();c.setLineDash([]);txt('사건의 지평선',R.x+2*w-14,horizonY-12,{a:'right',s:s*.9,c:'#ffc27a'})}
+  else{txt('사건의 지평선 (아주 작다)',x,hy+hr+20,{a:'center',s:s*.9,c:'#ffc27a'})}
+  txt(big?'태양 400만 배':'태양 10배',x,R.y+16,{a:'center',s:s*1.15,c:'#ece7f5',f:"'Orbit',sans-serif"});
+  if(p>.8)txt(big?'멀쩡히 통과':'지평선 전에 스파게티',x,R.y+R.h*.45,{a:'center',s:s*1.3,c:big?'#7fb4ff':'#ff4d5e',f:"'Orbit',sans-serif"})});
+ c.strokeStyle='rgba(255,194,122,.2)';c.beginPath();c.moveTo(R.x+w,R.y+R.h*.06);c.lineTo(R.x+w,R.y+R.h*.8);c.stroke()};
+
+V.lengths=(R,t)=>{const base=R.y+R.h*.62,s=Math.max(12,R.w*.014);
+ const items=[['로봇',.3],['사람',1.8],['소형 탐사선',15],['HANSEO-01',30],['대형 우주선',150]];
+ const gw=R.w*.62/items.length;
+ c.strokeStyle='rgba(236,231,245,.25)';c.beginPath();c.moveTo(R.x+12,base);c.lineTo(R.x+R.w*.64,base);c.stroke();
+ items.forEach(([n,L],i)=>{const x=R.x+gw*(i+.5)+10,hh=R.h*.06*(1+Math.log10(L/.3)*1.05),cy=base-hh/2-6;
+  if(n==='사람')astro(x,cy,hh,1,0);else if(n==='로봇'){c.fillStyle='#cfc8e0';rr(x-hh*.3,cy-hh*.3,hh*.6,hh*.6,3);c.fill();c.fillStyle='#7fb4ff';c.fillRect(x-hh*.15,cy-hh*.15,hh*.3,hh*.12)}
+  else ship(x,cy,hh,-Math.PI/2,0);
+  const al=Math.min(R.h*.16,10+Math.log10(L/.3)*R.h*.05)*(0.85+.15*Math.sin(t*3));
+  arrow(x,cy-hh/2-4,x,cy-hh/2-4-al,'#ff4d5e',2);
+  txt(n,x,base+18,{a:'center',s:s*.9});txt(Number((L/.3).toPrecision(3))+'배',x,base+36,{a:'center',s:s*.9,c:'#ff4d5e'})});
+ const mx=R.x+R.w*.82,my=R.y+R.h*.45,gap=(Math.sin(t*.9)+1)/2*R.h*.06,mL=R.h*.12;
+ [-1,0,1].forEach(k=>ship(mx,my+k*(mL+gap),mL,-Math.PI/2,0));
+ txt('분리형 모듈 우주선',mx,R.y+R.h*.9,{a:'center',s:s*1.05,c:'#ffc27a',f:"'Orbit',sans-serif"});
+ txt('Δg ∝ L',R.x+R.w*.32,R.y+24,{a:'center',s:s*1.6,c:'#fff0d9',f:"'Orbit',sans-serif"})};
+
+function radar(R,t,st,opts){const cx=R.x+R.w*.5,cy=R.y+R.h*.52,Rm=Math.min(R.w,R.h)*.43,h0=Rm*.09,s=Math.max(12,R.w*.015);
+ const rv=r=>h0+(Rm-h0)*Math.log10(Math.max(1,r))/Math.log10(400);
+ c.strokeStyle='rgba(127,180,255,.22)';c.lineWidth=1;[10,50,100,200,400].forEach(r=>{c.beginPath();c.arc(cx,cy,rv(r),0,7);c.stroke();txt(r+' Rs',cx+rv(r)*.71+4,cy+rv(r)*.71,{s:s*.8,c:'#8a83a8'})});
+ const b=budget(st.f),rmin=b>0?1/(b*b):9999;
+ c.fillStyle='rgba(255,77,94,.14)';c.beginPath();c.arc(cx,cy,rv(Math.min(400,rmin)),0,7);c.fill();
+ c.setLineDash([6,6]);c.strokeStyle='#ff4d5e';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rv(Math.min(400,rmin)),0,7);c.stroke();c.setLineDash([]);
+ txt(rmin<400?'탈출 한계 '+Math.round(rmin)+' Rs':'연료 부족',cx,cy+rv(Math.min(400,rmin))+14,{a:'center',s:s*.9,c:'#ff4d5e'});
+ const sw=t*1.2;c.save();c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,Rm,sw-.5,sw);c.closePath();const g=c.createRadialGradient(cx,cy,0,cx,cy,Rm);g.addColorStop(0,'rgba(127,180,255,.25)');g.addColorStop(1,'rgba(127,180,255,.05)');c.fillStyle=g;c.fill();c.restore();
+ c.strokeStyle='rgba(127,180,255,.7)';c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+Math.cos(sw)*Rm,cy+Math.sin(sw)*Rm);c.stroke();
+ hole(cx,cy,h0*.8,t,.6);
+ const an=-.75,px=cx+Math.cos(an)*rv(st.r),py=cy+Math.sin(an)*rv(st.r);
+ const bl=.6+.4*Math.sin(t*4);c.fillStyle=`rgba(255,240,217,${bl})`;c.beginPath();c.arc(px,py,6,0,7);c.fill();
+ txt('HANSEO-01 · '+st.r+' Rs',px+(opts?26:12),py+(opts?20:-12),{s,c:'#fff0d9'});if(st.fall)txt('낙하 중 · 탈출에 필요 '+need(st.r,st.r0||200,true).toFixed(3)+'c',px+(opts?26:12),py+(opts?20:-12)+s*1.4,{s:s*.9,c:'#ff4d5e'});
+ if(st.fall)arrow(px,py,px-Math.cos(an)*Rm*.1,py-Math.sin(an)*Rm*.1,'#ff4d5e',2);
+ if(opts){arrow(px,py,px+Math.cos(an)*Rm*.16,py+Math.sin(an)*Rm*.16,'#ffc27a',2.5);txt('A',px+Math.cos(an)*Rm*.2,py+Math.sin(an)*Rm*.2,{a:'center',s:s*1.6,c:'#ffc27a',f:"'Orbit',sans-serif"});
+  const bxp=cx+Math.cos(an)*rv(100),byp=cy+Math.sin(an)*rv(100);c.strokeStyle='#ffc27a';c.lineWidth=2;c.beginPath();c.arc(bxp,byp,8,0,7);c.stroke();txt('B',bxp-22,byp+4,{a:'center',s:s*1.6,c:'#ffc27a',f:"'Orbit',sans-serif"});
+  txt('C',cx+h0*1.4,cy+h0*1.4,{a:'center',s:s*1.6,c:'#ffc27a',f:"'Orbit',sans-serif"})}}
+V.radar=(R,t)=>radar(R,t,{r:S.r,f:S.fuel,fall:S.fall,r0:S.r0},VP.opts);
+
+V.traj=(R,t)=>{const sim=VP.sim;if(!sim)return;const wide=R.w>R.h*1.15;
+ const RA=wide?{x:R.x,y:R.y,w:R.w*.48,h:R.h}:{x:R.x,y:R.y,w:R.w,h:R.h*.5},RB=wide?{x:R.x+R.w*.5,y:R.y+R.h*.12,w:R.w*.47,h:R.h*.72}:{x:R.x+20,y:R.y+R.h*.55,w:R.w-40,h:R.h*.38};
+ radar(RA,t,sim,0);
+ const P=VP.path;if(!P)return;const s=Math.max(12,R.w*.013);
+ const top=Math.max(P.top,sim.r*1.2),Y=r=>RB.y+RB.h-(Math.log10(Math.max(1,r))/Math.log10(top))*RB.h,Xt=tt=>RB.x+tt/P.t*RB.w;
+ c.strokeStyle='rgba(236,231,245,.3)';c.lineWidth=1;c.beginPath();c.moveTo(RB.x,RB.y);c.lineTo(RB.x,RB.y+RB.h);c.lineTo(RB.x+RB.w,RB.y+RB.h);c.stroke();
+ c.setLineDash([5,5]);c.strokeStyle='#ffc27a';c.beginPath();c.moveTo(RB.x,Y(1)-1);c.lineTo(RB.x+RB.w,Y(1)-1);c.stroke();c.setLineDash([]);
+ txt('사건의 지평선',RB.x+RB.w,RB.y+RB.h-10,{a:'right',s:s*.85,c:'#ffc27a'});txt('거리 (로그)',RB.x,RB.y-12,{s:s*.85,c:'#8a83a8'});txt('시간 →',RB.x+RB.w,RB.y+RB.h+14,{a:'right',s:s*.85,c:'#8a83a8'});
+ const prog=Math.min(1,(performance.now()-VP.t0)/3200),n=Math.max(2,Math.floor(P.pts.length*prog));
+ c.strokeStyle=P.esc?'#7fb4ff':'#ff4d5e';c.lineWidth=2.5;c.beginPath();for(let i=0;i<n;i++){const [tt,r]=P.pts[i];i?c.lineTo(Xt(tt),Y(r)):c.moveTo(Xt(tt),Y(r))}c.stroke();
+ const [ht,hr]=P.pts[n-1];c.fillStyle='#fff0d9';c.beginPath();c.arc(Xt(ht),Y(hr),5,0,7);c.fill();
+ if(prog>=1)txt(P.esc?'탈출':'다시 떨어짐',Xt(ht)-8,Y(hr)+(P.esc?16:-16),{a:'right',s:s*1.2,c:P.esc?'#7fb4ff':'#ff4d5e',f:"'Orbit',sans-serif"});
+ txt('탈출 궤적',RB.x+RB.w/2,RB.y-12,{a:'center',s:s*1.1,c:'#ece7f5',f:"'Orbit',sans-serif"})};
+
+V.away=(R,t)=>{const p=Math.min(1,t/7),cx=W*.45,cy=Hh*.6;
+ for(let i=0;i<60;i++){const an=i*2.4,d=((t*.6+i*.37)%1),r1=d*Math.max(W,Hh)*.7;c.strokeStyle=`rgba(236,231,245,${.25*d})`;c.lineWidth=1;c.beginPath();c.moveTo(cx+Math.cos(an)*r1,cy+Math.sin(an)*r1);c.lineTo(cx+Math.cos(an)*(r1+40*d),cy+Math.sin(an)*(r1+40*d));c.stroke()}
+ ship(cx-W*.25*ease(p),cy-Hh*.25*ease(p),Math.max(30,W*.12*(1-.6*p)),-Math.PI*.82,1,t)};
+
+V.fallback=(R,t)=>{const bx=W*.5,by=Hh*.72,sh=Math.min(W,Hh)*.055;const P=VP.fb||(VP.fb=integ(S.r,Math.max(-1,S.end?S.end.b-vin(S.r,S.r0,S.fall):0)));
+ const cyc=7,p=Math.min(1,(t%cyc)/(cyc*.85)),i=Math.min(P.pts.length-1,Math.floor(p*(P.pts.length-1))),r=P.pts[i][1];
+ const top=Math.max(P.top,S.r*1.1),y=by-sh*1.2-(Math.log10(Math.max(1,r))/Math.log10(top))*(by-Hh*.12-sh);
+ const burn=p<.12;ship(bx,y,Math.max(28,W*.05),-Math.PI/2,burn?1:0,t);
+ c.setLineDash([3,6]);c.strokeStyle='rgba(255,77,94,.5)';c.beginPath();c.moveTo(bx,by-sh*1.2);c.lineTo(bx,Hh*.1);c.stroke();c.setLineDash([]);
+ txt(burn?'전속력 분사':'연료 0%',bx+W*.04,y,{s:16,c:burn?'#ffc27a':'#ff4d5e',f:"'Orbit',sans-serif"});
+ const pp=.5+.5*Math.sin(t*4);const g=c.createRadialGradient(W/2,Hh/2,Math.min(W,Hh)*.3,W/2,Hh/2,Math.max(W,Hh)*.75);g.addColorStop(0,'rgba(255,40,60,0)');g.addColorStop(1,`rgba(255,40,60,${.25*pp})`);c.fillStyle=g;c.fillRect(0,0,W,Hh)};
+
+V.horizon=(R,t)=>{c.fillStyle='#000';c.fillRect(0,0,W,Hh);const p=Math.min(1,t/12),cx=W*.62,cy=Hh*.3,rad=Math.max(6,Math.min(W,Hh)*.42*(1-p*.93));
+ c.save();c.beginPath();c.arc(cx,cy,rad,0,7);c.clip();c.fillStyle='#050816';c.fillRect(cx-rad,cy-rad,2*rad,2*rad);
+ for(const s of stars){const x=cx+(s.x/W-.5)*rad*2.2,y=cy+(s.y/Hh-.5)*rad*2.2;dot(x,y,s.s*(1+p),s.s*(1+p),0,s.a,'190,215,255')}c.restore();
+ const g=c.createRadialGradient(cx,cy,0,cx,cy,rad*1.4);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.7,'rgba(0,0,0,0)');g.addColorStop(.715,'rgba(255,220,180,.75)');g.addColorStop(.8,'rgba(255,170,100,.22)');g.addColorStop(1,'rgba(255,120,60,0)');c.fillStyle=g;c.beginPath();c.arc(cx,cy,rad*1.4,0,7);c.fill();
+ txt('뒤돌아본 바깥 우주',cx,cy+rad*1.5+16,{a:'center',s:14,c:'#8a83a8'})};
+
+/* ================= 그리기 루프 ================= */
+const t0=performance.now();
+function frame(now){const t=(now-t0)/1000,ts=(now-T0)/1000;
+ if(!RM)for(const k in BT)BG[k]+=(BT[k]-BG[k])*.04;
+ const m=Math.min(W,Hh),lx=BG.x*W,ly=BG.y*Hh,E=BG.E*m,sh=BG.sh*m;
+ c.fillStyle='#07060f';c.fillRect(0,0,W,Hh);
+ for(const s of stars){if(!RM){s.x-=.04*s.d;if(s.x<-10)s.x+=W+20}lensed(s.x,s.y,s.s,s.a,s.c,lx,ly,E,sh)}
+ hole(lx,ly,sh,t,BG.disk);
+ if(BG.dim>.01){c.fillStyle=`rgba(7,6,15,${BG.dim})`;c.fillRect(0,0,W,Hh)}
+ const sc=SC[cur];if(sc&&sc.vis&&V[sc.vis]){const R=vis();if(R){c.save();try{V[sc.vis](R,RM?2:ts)}catch(e){}c.restore()}}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+const start=d=>{if(d&&d.cur&&SC[d.cur]){S=d.S;cur=d.cur;H=d.H||[];CK=d.CK||{}}show()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
