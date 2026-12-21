@@ -700,6 +700,39 @@ input[type="range"] {
     display: none;
   }
 }
+
+/* 결말 모음: 본 결말은 금색, 아직 못 본 결말은 ??? */
+.endings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0.9em 0 0;
+  font-size: 0.9em;
+}
+.endings b {
+  font-family: "Orbit", sans-serif;
+  font-weight: 400;
+  color: var(--glow);
+  margin-right: 4px;
+}
+.endings span {
+  padding: 0.15em 0.7em;
+  border: 1px dashed #ffffff40;
+  border-radius: 3px;
+  color: var(--dust);
+}
+.endings span.got {
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+#bar #br {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#bar #br[hidden] {
+  display: none;
+}
 </style>
 </head>
 <body>
@@ -733,6 +766,7 @@ input[type="range"] {
   <span class="sp"></span>
   <button id="bn" type="button" class="opt">발표자 메모 (N)</button>
   <button id="bf" type="button" class="opt">전체화면 (F)</button>
+  <button id="br" type="button" hidden>마지막 선택으로 (R)</button>
   <button id="bh" type="button">처음으로</button>
 </nav>
 <script>
@@ -862,6 +896,7 @@ let state = fresh(),
   checkpoints = {},
   sceneParams = {},
   T0 = performance.now();
+let seenEndings = []; // 이번 판에서 본 결말 (되감기해도 유지)
 
 const ban = () => {
   const l = state.last;
@@ -1414,8 +1449,29 @@ SCENES.m6q = {
   note: "<b>11:30~13:00</b> 레이더의 A, B, C 지점을 가리키며 투표.",
 };
 
-const rewindButtons = () =>
-  `<div class="btns"><button type="button" data-rw="m4">되감기: 미션 04 결정</button><button type="button" data-rw="m6">되감기: 미션 06 결정</button><button type="button" class="go" data-go="final">마지막 이야기</button></div>`;
+/* 결말 세 가지와 그 이름 (발견한 결말 표시에 쓴다) */
+const ENDINGS = {
+  "end-good": "귀환 성공",
+  "end-fuel": "탈출 속도 미달",
+  "end-horizon": "사건의 지평선 통과",
+};
+
+/* 지금까지 본 결말 목록: 처음부터 다시 하기 전까지 되감기를 해도 유지된다 */
+const endingTracker = () => {
+  const found = Object.keys(ENDINGS).filter((id) => seenEndings.includes(id)).length;
+  return `<div class="endings"><b>발견한 결말 ${found} / 3</b>${Object.entries(ENDINGS)
+    .map(
+      ([id, name]) =>
+        `<span class="${seenEndings.includes(id) ? "got" : ""}">${seenEndings.includes(id) ? name : "???"}</span>`,
+    )
+    .join("")}</div>`;
+};
+
+/* 되감기 버튼 줄. next 가 있으면 오른쪽에 '다음' 버튼을 붙인다 */
+const rewindButtons = (next = "final", nextLabel = "마지막 이야기") =>
+  `<div class="btns"><button type="button" class="go" data-rw="m6">마지막 선택으로 돌아가기</button><button type="button" data-rw="m4">미션 04 결정으로</button>${
+    next ? `<button type="button" data-go="${next}">${nextLabel}</button>` : ""
+  }</div>`;
 
 /* 결말: 귀환 성공 */
 SCENES["end-good"] = {
@@ -1427,7 +1483,7 @@ SCENES["end-good"] = {
   html: () =>
     fullScene(`<div class="good"><p class="tag">GOOD ENDING</p><h2>귀환 성공</h2>
 <p>필요한 속도 변화 <b>${state.end.n.toFixed(4)}c</b> ≤ 최대 속력 <b class="ln">${state.end.b.toFixed(4)}c</b> · 여유 ${(((state.end.b - state.end.n) / state.end.b) * 100).toFixed(1)}%</p>
-<p>자체 계산으로 탈출 한계를 알고 여유를 두고 귀환했다. 휘어졌던 별빛이 제자리로 돌아온다. 모은 관측 데이터 <b>${state.data}</b>.</p>${rewindButtons()}</div>`),
+<p>자체 계산으로 탈출 한계를 알고 여유를 두고 귀환했다. 휘어졌던 별빛이 제자리로 돌아온다. 모은 관측 데이터 <b>${state.data}</b>.</p>${endingTracker()}${rewindButtons()}</div>`),
   note: "<b>13:00~14:00</b> videos/return.mp4가 있으면 자동 재생. 되감기로 다른 결말도 보여 줄 수 있다.",
 };
 
@@ -1447,7 +1503,7 @@ ${
     ? `<p>자유 낙하로 이미 블랙홀 쪽으로 <b>${vi.toFixed(4)}c</b>가 붙어 있었다. 무중력은 편했지만, 그 속도를 먼저 없애야 했다.</p><div class="eq">Δv<sub>필요</sub> = ${vi.toFixed(4)}c + ${(1 / Math.sqrt(state.r)).toFixed(4)}c</div>`
     : `<p>연료가 부족했다. 오답으로 잃은 연료 ${lost}%. ${state.r} R<sub>s</sub>를 벗어나려면 최소 ${Math.ceil((state.end.n / 0.1) * 1000) / 10}%가 필요했다.</p>`
 }
-<p>엔진을 끝까지 태웠지만 탐사선은 다시 블랙홀로 끌려간다.</p>${rewindButtons()}</div>`);
+<p>엔진을 끝까지 태웠지만 탐사선은 다시 블랙홀로 끌려간다.</p>${endingTracker()}${rewindButtons()}</div>`);
   },
   note: "탐사선이 잠깐 올라갔다가 다시 떨어지는 궤적이 실제 운동 방정식으로 계산된 것.",
 };
@@ -1463,7 +1519,7 @@ SCENES["end-horizon"] = {
 <p>거대한 블랙홀이라 지평선을 지날 때 몸 양 끝의 가속도 차이는 <b>${kr(tidal(MBH, 1, 1.8))} m/s²</b>. 아무 이상도 못 느낀다.</p>
 <div class="dlg"><p>“어? 우리 멀쩡한데?”</p><p>“그럼 이제 돌아가면 되는 거 아니야?”</p></div>
 <p class="sys">RETURN PATH NOT FOUND</p>
-<p>우리는 살아 있습니다. 하지만 이미 지구로 돌아갈 가능성은 사라졌습니다.</p>${rewindButtons()}</div>`),
+<p>우리는 살아 있습니다. 하지만 이미 지구로 돌아갈 가능성은 사라졌습니다.</p>${endingTracker()}${rewindButtons()}</div>`),
   note: "뒤돌아본 바깥 우주가 점점 작은 원으로 줄어든다. 지평선 안에서는 모든 미래가 중심을 향한다.",
 };
 
@@ -1474,7 +1530,7 @@ SCENES.final = {
   html: () =>
     fullScene(`<p>처음에는 블랙홀의 중력이 얼마나 강한지 알아보려 했습니다. 그런데 중력이 강해도 무중력을 경험할 수 있고, 더 거대한 블랙홀에서 오히려 더 작은 조석력을 경험할 수 있다는 것을 발견했습니다.</p>
 <p>아무 위험도 느끼지 못하는 순간에 이미 돌아올 수 없는 경계를 넘을 수 있습니다. 그래서 인류는 직접 경험할 수 없는 세계를 수식과 관측으로 예측해 왔습니다.</p>
-<p class="quote">살아남을 수 있는 곳과<br>돌아올 수 있는 곳은 다르다.</p>`),
+<p class="quote">살아남을 수 있는 곳과<br>돌아올 수 있는 곳은 다르다.</p>${rewindButtons(null)}`),
   note: "<b>~14:00</b> 마지막 멘트. 천천히.",
 };
 
@@ -1495,6 +1551,7 @@ SCENES.summary = {
       ]
         .map(([a, b]) => `<div><b>${a}</b>${b}</div>`)
         .join("")}</div>
+${endingTracker()}${rewindButtons(null)}
 <h3>오늘 관제팀의 선택</h3><ul class="sm">${state.log.length ? state.log.map((x) => `<li>${x}</li>`).join("") : "<li>기록 없음</li>"}</ul>
 <h3>모형의 한계</h3><ul class="sm"><li>뉴턴역학과 순간 가속을 가정한 교육용 모형. 수 R<sub>s</sub> 이내는 일반 상대성 이론 계산이 필요하다.</li><li>최대 속력이 연료에 비례한다고 가정했다. 실제 로켓은 치올콥스키 로켓 방정식 <span class="en">Tsiolkovsky rocket equation</span>을 따른다.</li><li>블랙홀의 회전, 강착 원반, 복사는 고려하지 않았다.</li></ul>
 <h3>참고 자료</h3><ul class="sm"><li>NASA 고다드 우주비행센터, 초대질량 블랙홀 낙하·탈출 시뮬레이션 (2024)</li><li>유럽남방천문대(ESO), 궁수자리 A* 주위 별 S2의 궤도 관측</li><li>고등학교 물리학 교과서 (역학과 에너지)</li></ul>`,
@@ -1513,7 +1570,7 @@ SCENES.credits = {
 <tr><td>연구원 B</td><td>탈출 속도, 에너지 보존, 사건의 지평선</td><td>공식 유도 · 고전역학의 한계</td></tr>
 <tr><td>연구원 C</td><td>자유 낙하, 조석력, 스파게티 효과</td><td>미분 유도 · 변인별 그래프</td></tr>
 <tr><td>연구원 D</td><td>궤도 운동, 탈출 및 생존 조건</td><td>시뮬레이션 · 탐사선 설계</td></tr></table>
-<div class="btns"><button type="button" class="go" data-home="1">처음부터 다시</button></div>`),
+${endingTracker()}<div class="btns"><button type="button" class="go" data-rw="m6">마지막 선택으로 돌아가기</button><button type="button" data-rw="m4">미션 04 결정으로</button><button type="button" data-home="1">처음부터 다시</button></div>`),
   note: "이름은 조원에 맞게 바꿔서 쓰기.",
 };
 
@@ -1570,6 +1627,7 @@ function home() {
   state = fresh();
   trail = [];
   checkpoints = {};
+  seenEndings = [];
   cur = "title";
   show();
 }
@@ -1580,6 +1638,12 @@ function rw(c) {
   state = clone(checkpoints[c]);
   cur = c === "m4" ? "m4d" : "m6q";
   show();
+  toast(c === "m4" ? "미션 04 결정으로 돌아왔습니다" : "마지막 선택으로 돌아왔습니다");
+}
+/* 아래 버튼 줄의 '마지막 선택으로': 가장 최근에 저장된 결정 지점으로 */
+function rewindLatest() {
+  if (checkpoints.m6) rw("m6");
+  else if (checkpoints.m4) rw("m4");
 }
 let tt;
 /* 화면 위 짧은 알림 */
@@ -1625,6 +1689,7 @@ function show() {
   const sc = SCENES[cur];
   clearInterval(vTimer);
   if (sc.ck) checkpoints[sc.ck] = clone(state);
+  if (ENDINGS[cur] && !seenEndings.includes(cur)) seenEndings.push(cur);
   sceneParams = clone(sc.vp || {});
   T0 = performance.now();
   pending = null;
@@ -1648,9 +1713,11 @@ function show() {
   setBg(sc.bg);
   $("#nx").disabled = !!(sc.quiz || sc.ck || !sc.next);
   $("#bk").disabled = !trail.length;
+  // 결정 장면 자체가 아니고, 되돌아갈 결정 지점이 있을 때만 '마지막 선택으로' 버튼을 보인다
+  $("#br").hidden = !(checkpoints.m6 || checkpoints.m4) || !!sc.ck;
   $("#prog").textContent = `${ORDER.indexOf(cur) + 1} / ${ORDER.length}`;
   $("#notes").innerHTML = sc.note || '<span class="sm">메모 없음</span>';
-  window.claude?.hot?.snapshot?.(() => ({ state, cur, trail, checkpoints }));
+  window.claude?.hot?.snapshot?.(() => ({ state, cur, trail, checkpoints, seenEndings }));
 }
 
 /* 같은 폴더의 videos/ 안에 영상이 있으면 재생, 없으면 그림 애니메이션만 */
@@ -1679,6 +1746,7 @@ function addVideo(name) {
 $("#nx").onclick = nextS;
 $("#bk").onclick = back;
 $("#bh").onclick = home;
+$("#br").onclick = rewindLatest;
 $("#bn").onclick = () => {
   $("#notes").hidden = !$("#notes").hidden;
 };
@@ -1706,6 +1774,7 @@ addEventListener("keydown", (e) => {
   else if (k === "v" || k === "V") vote();
   else if (k === "n" || k === "N") $("#notes").hidden = !$("#notes").hidden;
   else if (k === "f" || k === "F") fs();
+  else if (k === "r" || k === "R") rewindLatest();
 });
 
 /* ================= 캔버스 ================= */
@@ -3912,7 +3981,7 @@ const t0 = performance.now();
 function frame(now) {
   frameNo++;
   const t = (now - t0) / 1000,
-    ts = (now - T0) / 1000;
+    ts = Math.max(0, (now - T0) / 1000); // 장면이 막 바뀐 프레임에서 음수가 되지 않게;
 
   // 느린 기기에서는 블랙홀 스프라이트 해상도를 한 단계씩 낮춘다
   const elapsed = now - lastNow;
@@ -3982,6 +4051,7 @@ requestAnimationFrame(frame);
 
 const start = (d) => {
   if (d && d.cur && SCENES[d.cur]) {
+    seenEndings = d.seenEndings || [];
     state = d.state;
     cur = d.cur;
     trail = d.trail || [];
