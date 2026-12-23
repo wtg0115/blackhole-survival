@@ -733,6 +733,31 @@ input[type="range"] {
 #bar #br[hidden] {
   display: none;
 }
+
+/* 나쁜 결말에서 보여 주는 탈출 방법 */
+.how {
+  margin: 0.8em 0 0;
+  color: var(--dust);
+}
+.how b {
+  color: var(--gold);
+}
+/* 폰: 계기판과 아래 버튼이 겹치지 않게 */
+@media (max-width: 760px) {
+  .cells {
+    display: none;
+  }
+  #bar {
+    gap: 6px;
+  }
+  #bar button {
+    white-space: nowrap;
+    padding: 0.3em 0.7em;
+  }
+  #prog {
+    white-space: nowrap;
+  }
+}
 </style>
 </head>
 <body>
@@ -1190,7 +1215,7 @@ SCENES.m4d = {
         ],
         (k) => {
           if (k === "A") {
-            state.fuel = Math.max(0, state.fuel - 15);
+            state.fuel = Math.max(0, state.fuel - HOLD_COST);
             state.m4 = "A";
           } else {
             state.fall = true;
@@ -1214,9 +1239,13 @@ SCENES.m4o = {
   next: "m5",
   html: () =>
     splitScene(
-      state.m4 === "A"
+      (state.m4 === "A"
         ? `<div class="ban v">관제팀 결정: 엔진으로 버틴다</div><h2>200 R<sub>s</sub>에서 위치 유지 중</h2><p>엔진이 최대 출력으로 버틴다. 승무원은 의자에 짓눌려 몸무게의 10배를 느낀다.</p><div class="kpi"><div><small>남은 연료</small><b>${state.fuel}%</b></div><div><small>최대 속력</small><b>${budget(state.fuel).toFixed(3)}c</b></div></div>`
-        : `<div class="ban v">관제팀 결정: 자유 낙하</div><h2>HANSEO-01, 자유 낙하 중</h2><p>엔진이 꺼지고 승무원이 둥둥 떠오른다. 아무 힘도 느껴지지 않는다.</p><p>…150 R<sub>s</sub> 통과.</p><div class="kpi"><div><small>낙하 속도</small><b class="hi">${vin(150, 200, true).toFixed(3)}c</b></div><div><small>초속</small><b>약 ${Math.round(vin(150, 200, true) * 299792).toLocaleString()} km</b></div></div>`,
+        : `<div class="ban v">관제팀 결정: 자유 낙하</div><h2>HANSEO-01, 자유 낙하 중</h2><p>엔진이 꺼지고 승무원이 둥둥 떠오른다. 아무 힘도 느껴지지 않는다.</p><p>…150 R<sub>s</sub> 통과.</p><div class="kpi"><div><small>낙하 속도</small><b class="hi">${vin(150, 200, true).toFixed(3)}c</b></div><div><small>초속</small><b>약 ${Math.round(vin(150, 200, true) * 299792).toLocaleString()} km</b></div></div>`) +
+        // 결말을 이미 본 사람은 미션 05를 다시 볼 필요가 없다
+        (seenEndings.length
+          ? `<div class="btns"><button type="button" class="go" data-go="m6q">최종 결정으로 건너뛰기</button></div>`
+          : ""),
     ),
   note: "",
 };
@@ -1467,11 +1496,42 @@ const endingTracker = () => {
     .join("")}</div>`;
 };
 
-/* 되감기 버튼 줄. next 가 있으면 오른쪽에 '다음' 버튼을 붙인다 */
-const rewindButtons = (next = "final", nextLabel = "마지막 이야기") =>
-  `<div class="btns"><button type="button" class="go" data-rw="m6">마지막 선택으로 돌아가기</button><button type="button" data-rw="m4">미션 04 결정으로</button>${
-    next ? `<button type="button" data-go="${next}">${nextLabel}</button>` : ""
-  }</div>`;
+/* 지금 상태에서 '귀환 성공'을 보려면 어디로 되돌아가야 하는지 계산한다
+   m6: 마지막 선택만 바꾸면 된다 / m4: 자유 낙하 등으로 이미 늦어서 미션 04부터 / home: 오답이 많아 처음부터 */
+const HOLD_COST = 15; // 미션 04에서 엔진으로 버틸 때 드는 연료(%)
+function escapePlan() {
+  const fuelNeeded = need(200, 200, false) * 1000; // 200 Rs에서 정지 상태로 탈출하는 데 필요한 연료(%)
+  const { m4, m6 } = checkpoints;
+  if (m6 && !m6.fall && m6.fuel >= fuelNeeded) return "m6";
+  if (m4 && m4.fuel - HOLD_COST >= fuelNeeded) return "m4";
+  return "home";
+}
+const escapeHint = () =>
+  `<p class="how"><b>탈출하려면</b> ${
+    {
+      m6: "마지막 선택에서 <b>A 지금 즉시 탈출</b>",
+      m4: "미션 04에서 <b>A 엔진으로 버틴다</b>, 마지막 선택에서 <b>A 지금 즉시 탈출</b>",
+      home: "연료가 모자라다. 처음부터 다시 하고 오답을 <b>2개 이하</b>로",
+    }[escapePlan()]
+  }</p>`;
+
+/* 되감기 버튼 줄. 탈출할 수 있는 지점으로 가는 버튼을 맨 앞에 강조한다
+   next: '다음' 버튼이 갈 장면 (없으면 null) / withHome: '처음부터 다시' 버튼도 붙이기 */
+const rewindButtons = (next = "final", withHome = false) => {
+  const plan = escapePlan();
+  const buttons = {
+    m6: ["data-rw", "마지막 선택으로 돌아가기"],
+    m4: ["data-rw", "미션 04 결정으로 돌아가기"],
+    home: ["data-home", "처음부터 다시"],
+  };
+  const order = [plan, "m6", "m4", withHome ? "home" : plan].filter((k, i, all) => all.indexOf(k) === i);
+  return `<div class="btns">${order
+    .map(
+      (k) =>
+        `<button type="button" class="${k === plan ? "go" : ""}" ${buttons[k][0]}="${k}">${buttons[k][1]}</button>`,
+    )
+    .join("")}${next ? `<button type="button" data-go="${next}">마지막 이야기</button>` : ""}</div>`;
+};
 
 /* 결말: 귀환 성공 */
 SCENES["end-good"] = {
@@ -1503,7 +1563,7 @@ ${
     ? `<p>자유 낙하로 이미 블랙홀 쪽으로 <b>${vi.toFixed(4)}c</b>가 붙어 있었다. 무중력은 편했지만, 그 속도를 먼저 없애야 했다.</p><div class="eq">Δv<sub>필요</sub> = ${vi.toFixed(4)}c + ${(1 / Math.sqrt(state.r)).toFixed(4)}c</div>`
     : `<p>연료가 부족했다. 오답으로 잃은 연료 ${lost}%. ${state.r} R<sub>s</sub>를 벗어나려면 최소 ${Math.ceil((state.end.n / 0.1) * 1000) / 10}%가 필요했다.</p>`
 }
-<p>엔진을 끝까지 태웠지만 탐사선은 다시 블랙홀로 끌려간다.</p>${endingTracker()}${rewindButtons()}</div>`);
+<p>엔진을 끝까지 태웠지만 탐사선은 다시 블랙홀로 끌려간다.</p>${escapeHint()}${endingTracker()}${rewindButtons()}</div>`);
   },
   note: "탐사선이 잠깐 올라갔다가 다시 떨어지는 궤적이 실제 운동 방정식으로 계산된 것.",
 };
@@ -1519,7 +1579,7 @@ SCENES["end-horizon"] = {
 <p>거대한 블랙홀이라 지평선을 지날 때 몸 양 끝의 가속도 차이는 <b>${kr(tidal(MBH, 1, 1.8))} m/s²</b>. 아무 이상도 못 느낀다.</p>
 <div class="dlg"><p>“어? 우리 멀쩡한데?”</p><p>“그럼 이제 돌아가면 되는 거 아니야?”</p></div>
 <p class="sys">RETURN PATH NOT FOUND</p>
-<p>우리는 살아 있습니다. 하지만 이미 지구로 돌아갈 가능성은 사라졌습니다.</p>${endingTracker()}${rewindButtons()}</div>`),
+<p>우리는 살아 있습니다. 하지만 이미 지구로 돌아갈 가능성은 사라졌습니다.</p>${escapeHint()}${endingTracker()}${rewindButtons()}</div>`),
   note: "뒤돌아본 바깥 우주가 점점 작은 원으로 줄어든다. 지평선 안에서는 모든 미래가 중심을 향한다.",
 };
 
@@ -1570,7 +1630,7 @@ SCENES.credits = {
 <tr><td>연구원 B</td><td>탈출 속도, 에너지 보존, 사건의 지평선</td><td>공식 유도 · 고전역학의 한계</td></tr>
 <tr><td>연구원 C</td><td>자유 낙하, 조석력, 스파게티 효과</td><td>미분 유도 · 변인별 그래프</td></tr>
 <tr><td>연구원 D</td><td>궤도 운동, 탈출 및 생존 조건</td><td>시뮬레이션 · 탐사선 설계</td></tr></table>
-${endingTracker()}<div class="btns"><button type="button" class="go" data-rw="m6">마지막 선택으로 돌아가기</button><button type="button" data-rw="m4">미션 04 결정으로</button><button type="button" data-home="1">처음부터 다시</button></div>`),
+${endingTracker()}${rewindButtons(null, true)}`),
   note: "이름은 조원에 맞게 바꿔서 쓰기.",
 };
 
@@ -1610,7 +1670,7 @@ function back() {
   if (!trail.length) return;
   const p = trail.pop();
   cur = p.id;
-  state = p.S;
+  state = p.state;
   show();
 }
 /* 다음 버튼: 선택이 필요한 장면에서는 막는다 */
@@ -1636,6 +1696,8 @@ function rw(c) {
   if (!checkpoints[c]) return;
   trail.push({ id: cur, state: clone(state) });
   state = clone(checkpoints[c]);
+  // 미션 04부터 다시 하면 예전 미션 06 저장 지점은 버린다 (남겨 두면 옛 선택 상태로 되돌아간다)
+  if (c === "m4") delete checkpoints.m6;
   cur = c === "m4" ? "m4d" : "m6q";
   show();
   toast(c === "m4" ? "미션 04 결정으로 돌아왔습니다" : "마지막 선택으로 돌아왔습니다");
